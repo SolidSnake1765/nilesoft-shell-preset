@@ -70,6 +70,79 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 				tip='Визуально без потерь, быстро. Не все клиенты Telegram его показывают'
 				cmd='powershell.exe' args='@ff_run -Preset hq -Value h265gpu @sel(true," ")')
 		}
+		menu(mode='multiple' title='AV1' tip='Всегда создаётся копия. Если видеокарта не поддерживает AV1, используется процессор')
+		{
+			menu(mode='multiple' where=sel.count==1 title='Проба MP4 · 10 секунд' tip='Сохранить начало ролика и открыть в плеере')
+			{
+				item(mode='multiple' title='Баланс качества и размера'
+					cmd='powershell.exe' args='@ff_run -Preset av1sample -Value mp4:balanced @sel(true," ")')
+				item(mode='multiple' title='Высокое качество'
+					tip='Больше деталей, обычно крупнее файл'
+					cmd='powershell.exe' args='@ff_run -Preset av1sample -Value mp4:quality @sel(true," ")')
+				item(mode='multiple' title='Компактный файл'
+					tip='Сильнее сжатие, возможна потеря деталей'
+					cmd='powershell.exe' args='@ff_run -Preset av1sample -Value mp4:compact @sel(true," ")')
+			}
+			separator()
+			menu(mode='multiple' title='MP4 · AAC' tip='Все звуковые дорожки, без субтитров')
+			{
+				item(mode='multiple' title='Баланс качества и размера'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mp4:balanced @sel(true," ")')
+				item(mode='multiple' title='Высокое качество'
+					tip='Больше деталей, обычно крупнее файл'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mp4:quality @sel(true," ")')
+				item(mode='multiple' title='Компактный файл'
+					tip='Сильнее сжатие, возможна потеря деталей'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mp4:compact @sel(true," ")')
+			}
+			menu(mode='multiple' title='MKV · исходный звук' tip='Все звуковые дорожки и субтитры')
+			{
+				item(mode='multiple' title='Баланс качества и размера'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mkv:balanced @sel(true," ")')
+				item(mode='multiple' title='Высокое качество'
+					tip='Больше деталей, обычно крупнее файл'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mkv:quality @sel(true," ")')
+				item(mode='multiple' title='Компактный файл'
+					tip='Сильнее сжатие, возможна потеря деталей'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mkv:compact @sel(true," ")')
+			}
+			menu(mode='multiple' title='WebM · Opus' tip='Для сайта, без субтитров')
+			{
+				item(mode='multiple' title='Баланс качества и размера'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value webm:balanced @sel(true," ")')
+				item(mode='multiple' title='Высокое качество'
+					tip='Больше деталей, обычно крупнее файл'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value webm:quality @sel(true," ")')
+				item(mode='multiple' title='Компактный файл'
+					tip='Сильнее сжатие, возможна потеря деталей'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value webm:compact @sel(true," ")')
+			}
+		}
+		menu(mode='multiple' title='HDR → SDR' tip='Для PQ и HLG. Отдельная копия MP4 в BT.709')
+		{
+			menu(mode='multiple' where=sel.count==1 title='Предпросмотр' tip='Сохранить и открыть результат в PNG')
+			{
+				item(mode='multiple' title='Баланс · Mobius'
+					tip='Сохраняет естественные полутона'
+					cmd='powershell.exe' args='@ff_run -Preset sdrpreview -Value mobius @sel(true," ")')
+				item(mode='multiple' title='Кино · Hable'
+					tip='Более глубокие тени и плавные блики'
+					cmd='powershell.exe' args='@ff_run -Preset sdrpreview -Value hable @sel(true," ")')
+				item(mode='multiple' title='Светлый · Reinhard'
+					tip='Мягкое сжатие ярких участков'
+					cmd='powershell.exe' args='@ff_run -Preset sdrpreview -Value reinhard @sel(true," ")')
+			}
+			separator()
+			item(mode='multiple' title='Баланс · Mobius'
+				tip='Сохраняет естественные полутона'
+				cmd='powershell.exe' args='@ff_run -Preset sdr -Value mobius @sel(true," ")')
+			item(mode='multiple' title='Кино · Hable'
+				tip='Более глубокие тени и плавные блики'
+				cmd='powershell.exe' args='@ff_run -Preset sdr -Value hable @sel(true," ")')
+			item(mode='multiple' title='Светлый · Reinhard'
+				tip='Мягкое сжатие ярких участков'
+				cmd='powershell.exe' args='@ff_run -Preset sdr -Value reinhard @sel(true," ")')
+		}
 		menu(mode='multiple' title='Сжать')
 		{
 			item(mode='multiple' title='H.264 (совместимо со всем)'
@@ -245,6 +318,12 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 				tip='Мгновенно и без потерь, все дорожки и субтитры сохраняются'
 				cmd='powershell.exe' args='@ff_run -Preset remux-mkv @sel(true," ")')
 		}
+		item(mode='multiple' where=sel.count==1 title='Панорамное видео…' window='hidden'
+			tip='Выбрать ракурс и сохранить обычное видео или кадр'
+			cmd='powershell.exe' args='-STA @ff_run -Preset pano @sel(true," ")')
+		item(mode='multiple' where=sel.count>1 title='Умный монтаж…' window='hidden'
+			tip='Порядок клипов, переходы и плавное смешивание звука'
+			cmd='powershell.exe' args='-STA @ff_run -Preset montage @sel(true," ")')
 		item(mode='multiple' where=sel.count>1 title='Склеить выбранные в один файл'
 			tip='По алфавиту, без перекодирования. Файлы должны быть с одинаковыми параметрами (например, части одной записи)'
 			cmd='powershell.exe' args='@ff_run -Preset concat @sel(true," ")')
@@ -301,6 +380,133 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 			item(mode='multiple' title='Выбрать звуковые дорожки…'
 				tip='Покажет дорожки с названиями и оставит выбранные — одну или несколько. Без перекодирования'
 				cmd='powershell.exe' args='@ff_run -Preset pickaudio @sel(true," ")')
+			menu(mode='multiple' title='Эффекты')
+			{
+				menu(mode='multiple' where=sel.count==1 title='Проба звука…' tip='Сохранить до 12 секунд в WAV и открыть в плеере')
+				{
+					menu(mode='multiple' title='Голос и речь')
+					{
+						item(mode='multiple' title='Подкаст'
+							tip='Срез гула и ровный уровень голоса'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value podcast @sel(true," ")')
+						item(mode='multiple' title='Чёткая речь'
+							tip='Подчеркнуть согласные и убрать гул'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value clarity @sel(true," ")')
+						item(mode='multiple' title='Мягкие шипящие'
+							tip='Смягчить резкие звуки С и Ш'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value deess @sel(true," ")')
+						item(mode='multiple' title='Ночной режим'
+							tip='Сократить разницу между тихими и громкими сценами'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value night @sel(true," ")')
+					}
+					menu(mode='multiple' title='Тембр')
+					{
+						item(mode='multiple' title='Глубокий бас'
+							tip='Усилить низкие частоты около 90 Гц'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value bass @sel(true," ")')
+						item(mode='multiple' title='Тёплый звук'
+							tip='Добавить тепла и приглушить резкие верха'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value warm @sel(true," ")')
+						item(mode='multiple' title='Воздушный звук'
+							tip='Добавить яркости высоким частотам'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value air @sel(true," ")')
+						item(mode='multiple' title='Ударный звук'
+							tip='Подчеркнуть бас и атаку ударных'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value punch @sel(true," ")')
+					}
+					menu(mode='multiple' title='Стерео и пространство')
+					{
+						item(mode='multiple' title='Широкое стерео'
+							tip='Расширить стереобазу. Выход стерео'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value wide @sel(true," ")')
+						item(mode='multiple' title='Из моно в стерео'
+							tip='Эффект Хааса для монофонических записей'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value haas @sel(true," ")')
+						item(mode='multiple' title='Для наушников'
+							tip='Смягчить разделение каналов. Выход стерео'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value phones @sel(true," ")')
+						item(mode='multiple' title='Панорама 8D'
+							tip='Плавное движение звука слева направо. Для наушников'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value orbit @sel(true," ")')
+					}
+					menu(mode='multiple' title='Стилизация звука')
+					{
+						item(mode='multiple' title='Телефон'
+							tip='Узкая полоса частот телефонной связи'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value phone @sel(true," ")')
+						item(mode='multiple' title='Старое радио'
+							tip='Приглушённые края спектра и лёгкое искажение'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value radio @sel(true," ")')
+						item(mode='multiple' title='Робот'
+							tip='Металлическое дрожание голоса'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value robot @sel(true," ")')
+						item(mode='multiple' title='Восемь бит'
+							tip='Зернистый звук старой игровой консоли'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value chip @sel(true," ")')
+					}
+				}
+				separator()
+				menu(mode='multiple' title='Голос и речь')
+				{
+					item(mode='multiple' title='Подкаст'
+						tip='Срез гула и ровный уровень голоса'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value podcast @sel(true," ")')
+					item(mode='multiple' title='Чёткая речь'
+						tip='Подчеркнуть согласные и убрать гул'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value clarity @sel(true," ")')
+					item(mode='multiple' title='Мягкие шипящие'
+						tip='Смягчить резкие звуки С и Ш'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value deess @sel(true," ")')
+					item(mode='multiple' title='Ночной режим'
+						tip='Сократить разницу между тихими и громкими сценами'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value night @sel(true," ")')
+				}
+				menu(mode='multiple' title='Тембр')
+				{
+					item(mode='multiple' title='Глубокий бас'
+						tip='Усилить низкие частоты около 90 Гц'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value bass @sel(true," ")')
+					item(mode='multiple' title='Тёплый звук'
+						tip='Добавить тепла и приглушить резкие верха'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value warm @sel(true," ")')
+					item(mode='multiple' title='Воздушный звук'
+						tip='Добавить яркости высоким частотам'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value air @sel(true," ")')
+					item(mode='multiple' title='Ударный звук'
+						tip='Подчеркнуть бас и атаку ударных'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value punch @sel(true," ")')
+				}
+				menu(mode='multiple' title='Стерео и пространство')
+				{
+					item(mode='multiple' title='Широкое стерео'
+						tip='Расширить стереобазу. Выход стерео'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value wide @sel(true," ")')
+					item(mode='multiple' title='Из моно в стерео'
+						tip='Эффект Хааса для монофонических записей'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value haas @sel(true," ")')
+					item(mode='multiple' title='Для наушников'
+						tip='Смягчить разделение каналов. Выход стерео'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value phones @sel(true," ")')
+					item(mode='multiple' title='Панорама 8D'
+						tip='Плавное движение звука слева направо. Для наушников'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value orbit @sel(true," ")')
+				}
+				menu(mode='multiple' title='Стилизация звука')
+				{
+					item(mode='multiple' title='Телефон'
+						tip='Узкая полоса частот телефонной связи'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value phone @sel(true," ")')
+					item(mode='multiple' title='Старое радио'
+						tip='Приглушённые края спектра и лёгкое искажение'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value radio @sel(true," ")')
+					item(mode='multiple' title='Робот'
+						tip='Металлическое дрожание голоса'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value robot @sel(true," ")')
+					item(mode='multiple' title='Восемь бит'
+						tip='Зернистый звук старой игровой консоли'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value chip @sel(true," ")')
+				}
+			}
 			item(mode='multiple' title='Убрать шум из голоса'
 				tip='Шумоподавление и срез гула. Видео не перекодируется'
 				cmd='powershell.exe' args='@ff_run -Preset voice @sel(true," ")')
@@ -419,6 +625,131 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 			cmd='powershell.exe' args='@ff_run -Preset silence @sel(true," ")')
 		menu(mode='multiple' title='Эффекты')
 		{
+			menu(mode='multiple' where=sel.count==1 title='Проба звука…' tip='Сохранить до 12 секунд в WAV и открыть в плеере')
+			{
+				menu(mode='multiple' title='Голос и речь')
+				{
+					item(mode='multiple' title='Подкаст'
+						tip='Срез гула и ровный уровень голоса'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value podcast @sel(true," ")')
+					item(mode='multiple' title='Чёткая речь'
+						tip='Подчеркнуть согласные и убрать гул'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value clarity @sel(true," ")')
+					item(mode='multiple' title='Мягкие шипящие'
+						tip='Смягчить резкие звуки С и Ш'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value deess @sel(true," ")')
+					item(mode='multiple' title='Ночной режим'
+						tip='Сократить разницу между тихими и громкими сценами'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value night @sel(true," ")')
+				}
+				menu(mode='multiple' title='Тембр')
+				{
+					item(mode='multiple' title='Глубокий бас'
+						tip='Усилить низкие частоты около 90 Гц'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value bass @sel(true," ")')
+					item(mode='multiple' title='Тёплый звук'
+						tip='Добавить тепла и приглушить резкие верха'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value warm @sel(true," ")')
+					item(mode='multiple' title='Воздушный звук'
+						tip='Добавить яркости высоким частотам'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value air @sel(true," ")')
+					item(mode='multiple' title='Ударный звук'
+						tip='Подчеркнуть бас и атаку ударных'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value punch @sel(true," ")')
+				}
+				menu(mode='multiple' title='Стерео и пространство')
+				{
+					item(mode='multiple' title='Широкое стерео'
+						tip='Расширить стереобазу. Выход стерео'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value wide @sel(true," ")')
+					item(mode='multiple' title='Из моно в стерео'
+						tip='Эффект Хааса для монофонических записей'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value haas @sel(true," ")')
+					item(mode='multiple' title='Для наушников'
+						tip='Смягчить разделение каналов. Выход стерео'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value phones @sel(true," ")')
+					item(mode='multiple' title='Панорама 8D'
+						tip='Плавное движение звука слева направо. Для наушников'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value orbit @sel(true," ")')
+				}
+				menu(mode='multiple' title='Стилизация звука')
+				{
+					item(mode='multiple' title='Телефон'
+						tip='Узкая полоса частот телефонной связи'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value phone @sel(true," ")')
+					item(mode='multiple' title='Старое радио'
+						tip='Приглушённые края спектра и лёгкое искажение'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value radio @sel(true," ")')
+					item(mode='multiple' title='Робот'
+						tip='Металлическое дрожание голоса'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value robot @sel(true," ")')
+					item(mode='multiple' title='Восемь бит'
+						tip='Зернистый звук старой игровой консоли'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value chip @sel(true," ")')
+				}
+			}
+			separator()
+			menu(mode='multiple' title='Голос и речь')
+			{
+				item(mode='multiple' title='Подкаст'
+					tip='Срез гула и ровный уровень голоса'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value podcast @sel(true," ")')
+				item(mode='multiple' title='Чёткая речь'
+					tip='Подчеркнуть согласные и убрать гул'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value clarity @sel(true," ")')
+				item(mode='multiple' title='Мягкие шипящие'
+					tip='Смягчить резкие звуки С и Ш'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value deess @sel(true," ")')
+				item(mode='multiple' title='Ночной режим'
+					tip='Сократить разницу между тихими и громкими сценами'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value night @sel(true," ")')
+			}
+			menu(mode='multiple' title='Тембр')
+			{
+				item(mode='multiple' title='Глубокий бас'
+					tip='Усилить низкие частоты около 90 Гц'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value bass @sel(true," ")')
+				item(mode='multiple' title='Тёплый звук'
+					tip='Добавить тепла и приглушить резкие верха'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value warm @sel(true," ")')
+				item(mode='multiple' title='Воздушный звук'
+					tip='Добавить яркости высоким частотам'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value air @sel(true," ")')
+				item(mode='multiple' title='Ударный звук'
+					tip='Подчеркнуть бас и атаку ударных'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value punch @sel(true," ")')
+			}
+			menu(mode='multiple' title='Стерео и пространство')
+			{
+				item(mode='multiple' title='Широкое стерео'
+					tip='Расширить стереобазу. Выход стерео'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value wide @sel(true," ")')
+				item(mode='multiple' title='Из моно в стерео'
+					tip='Эффект Хааса для монофонических записей'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value haas @sel(true," ")')
+				item(mode='multiple' title='Для наушников'
+					tip='Смягчить разделение каналов. Выход стерео'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value phones @sel(true," ")')
+				item(mode='multiple' title='Панорама 8D'
+					tip='Плавное движение звука слева направо. Для наушников'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value orbit @sel(true," ")')
+			}
+			menu(mode='multiple' title='Стилизация звука')
+			{
+				item(mode='multiple' title='Телефон'
+					tip='Узкая полоса частот телефонной связи'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value phone @sel(true," ")')
+				item(mode='multiple' title='Старое радио'
+					tip='Приглушённые края спектра и лёгкое искажение'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value radio @sel(true," ")')
+				item(mode='multiple' title='Робот'
+					tip='Металлическое дрожание голоса'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value robot @sel(true," ")')
+				item(mode='multiple' title='Восемь бит'
+					tip='Зернистый звук старой игровой консоли'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value chip @sel(true," ")')
+			}
+			separator()
 			item(mode='multiple' title='Плавное начало и конец'
 				tip='Звук нарастает за 2 секунды в начале и затухает за 3 в конце'
 				cmd='powershell.exe' args='@ff_run -Preset fade @sel(true," ")')

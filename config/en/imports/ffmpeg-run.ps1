@@ -50,7 +50,7 @@ function Test-Output([string]$file, [string]$kind = '') {
 }
 $RegKey = 'HKCU:\Software\Nilesoft-FFmpeg-menu'
 $cfg = Get-ItemProperty -Path $RegKey -ErrorAction SilentlyContinue
-$replaceMode = ($cfg.Mode -eq 'replace' -and $Preset -notin @('fx','fxpreview','gallery','compare','scenes'))
+$replaceMode = ($cfg.Mode -eq 'replace' -and $Preset -notin @('av1','av1sample','afx','afxpreview','fx','fxpreview','sdr','sdrpreview','gallery','compare','scenes','montage','pano'))
 $toSubfolder = ($cfg.OutDir -eq 'sub')
 $alwaysWait = ($cfg.Window -eq 'wait')
 $beepAtEnd = ($cfg.Beep -eq 'on')
@@ -242,7 +242,7 @@ $coverExt = @('mp3', 'm4a', 'flac')
 # -Extra — audio encoding options (for example -ar 48000). For the result name: $script:soundNote (‹, tracks 1, 3›)
 function Get-SoundJobArgs([string]$ext, [string[]]$filter, [string]$Src = '', [string[]]$Extra = @()) {
     $script:soundNote = ''
-    if ($videoExt -contains $ext) {
+    if ($videoExt -contains $ext -or ($Preset -eq 'afx' -and $ext -eq 'mka')) {
         $tracks = @()
         if ($Src) {
             $tracks = @(Get-Streams $Src 'a')
@@ -331,9 +331,107 @@ function Get-SampleRate([string]$src) {
 $silence = 'silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.1,areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.1,areverse'
 
 # ‹Settings > Check graphics card› and the installer: check again and show the result
+# AV1 support is independent of H.264 and HEVC. Probe the actual encoder
+# and pixel format once per batch, without changing the existing GPU cache.
+$script:av1Cache = @{}
+function Get-Av1Options([string]$encoder,[string]$profile,[bool]$tenBit) {
+    $q = @{quality=24; balanced=30; compact=37}[$profile]
+    $pix = if ($tenBit) { 'yuv420p10le' } else { 'yuv420p' }
+    $options = @('-c:v',$encoder)
+    switch ($encoder) {
+        'libsvtav1' {
+            $speed = @{quality=5; balanced=7; compact=6}[$profile]
+            $options += @('-preset',"$speed",'-crf',"$q")
+        }
+        'libaom-av1' { $options += @('-cpu-used','6','-row-mt','1','-crf',"$q",'-b:v','0') }
+        'av1_nvenc' { $options += @('-preset','p5','-rc','vbr','-cq',"$q",'-b:v','0') }
+        'av1_amf' { $options += @('-quality','balanced','-rc','qvbr','-qvbr_quality_level',"$q") }
+        'av1_qsv' { $options += @('-preset','medium','-global_quality',"$q") }
+    }
+    if ($encoder -like 'av1_*') { $pix = if ($tenBit) { 'p010le' } else { 'nv12' } }
+    return $options + @('-pix_fmt',$pix)
+}
+
+function Find-Av1Encoder([string]$profile,[bool]$tenBit,[bool]$gpu) {
+    $key = "$profile-$tenBit-$gpu"
+    if ($script:av1Cache.ContainsKey($key)) { return $script:av1Cache[$key] }
+    $candidates = if ($gpu) { 'av1_nvenc','av1_amf','av1_qsv' } else { 'libsvtav1','libaom-av1' }
+    foreach ($encoder in $candidates) {
+        $opts = Get-Av1Options $encoder $profile $tenBit
+        & $FFmpeg -v error -nostdin -f lavfi -i 'testsrc2=s=640x360:r=10:d=0.2' @opts -f null - 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) {
+            $script:av1Cache[$key]=$encoder
+            return $encoder
+        }
+    }
+    $script:av1Cache[$key]=''
+    return ''
+}
+
+function Get-Av1Job($j,[string]$src,[switch]$CpuOnly) {
+    if ($Value -notmatch '^(mp4|mkv|webm):(quality|balanced|compact)$') { throw 'Unknown AV1 profile' }
+    $ext,$profile = $Matches[1],$Matches[2]
+    $main = Get-MainVideoIndex $src
+    if ($null -eq $main) { throw 'No video stream or image' }
+    $info = Get-HdrInfo $src $main
+    $s = $info.Stream
+    if ($info.Side | Where-Object { $_.dv_profile -eq 5 }) { throw 'This Dolby Vision profile needs a compatible HDR10 or HLG base layer' }
+    $hdr = $s.color_transfer -in 'smpte2084','arib-std-b67'
+    $ten = $hdr -or $s.pix_fmt -match '(p|gray|gbr|xyz)(9|10|12|14|16)(le|be)$|^(p0|p2|p4)(10|12|16)'
+    $encoder = ''
+    if (!$CpuOnly -and $cfg.Encoder -eq 'gpu') { $encoder = Find-Av1Encoder $profile $ten $true }
+    if (!$encoder) { $encoder = Find-Av1Encoder $profile $ten $false }
+    if (!$encoder) { throw 'No AV1 encoder found. Install a full FFmpeg build with libsvtav1 or libaom-av1.' }
+    $j.Av1Gpu = $encoder -like 'av1_*'
+    $j.Av1Ten = $ten
+    $j.Av1Transfer = if ($hdr) { $s.color_transfer } else { '' }
+    $j.Replace = $false
+    $j.Ext = $ext
+    $j.Suffix = "(AV1 $profile)"
+    $bits = if ($ten) { 10 } else { 8 }
+    $j.Note = "$encoder / $bits bit / $profile"
+    if (!$j.Av1Gpu -and $cfg.Encoder -eq 'gpu') { $j.Note += ' / CPU' }
+    $j.InArgs = @('-xerror')
+    $j.Args = @('-map',"0:$main",'-map','0:a?','-vf',$evenSize,'-fps_mode','passthrough') + (Get-Av1Options $encoder $profile $ten)
+    if ($hdr) {
+        $j.Args += @('-color_trc',$s.color_transfer)
+        if ($s.color_primaries -and $s.color_primaries -ne 'unknown') { $j.Args += @('-color_primaries',$s.color_primaries) }
+        if ($s.color_space -and $s.color_space -ne 'unknown') { $j.Args += @('-colorspace',$s.color_space) }
+    }
+    switch ($ext) {
+        'mp4' { $j.Args += @('-tag:v','av01') + (Get-KeepAudioArgs $src) }
+        'webm' { $j.Args += @('-c:a','libopus','-b:a','160k') }
+        'mkv' {
+            $j.Args += @('-map','0:s?','-map','0:t?','-c:a','copy','-c:s','copy','-c:t','copy')
+            $subs = @(Get-Streams $src 's')
+            for ($k=0; $k -lt $subs.Count; $k++) {
+                if ($subs[$k].codec_name -eq 'mov_text') { $j.Args += @("-c:s:$k",'srt') }
+            }
+        }
+    }
+    if ($Preset -eq 'av1sample') {
+        $j.Suffix = "(AV1 sample $profile)"
+        $j.Args += @('-t','10')
+    }
+    return $j
+}
+
+function Assert-Av1Output($job,[string]$path,[string]$src) {
+    $data = ((& $FFprobe -v error -select_streams 'V:0' -show_entries stream=codec_name,pix_fmt,color_transfer -of json $path 2>$null) -join '') | ConvertFrom-Json
+    $v = $data.streams[0]
+    if ($v.codec_name -ne 'av1' -or ($job.Av1Ten -and $v.pix_fmt -ne 'yuv420p10le') -or
+        ($job.Av1Transfer -and $v.color_transfer -ne $job.Av1Transfer)) { throw 'Could not verify AV1 video properties' }
+    if (@(Get-Streams $src 'a').Count -ne @(Get-Streams $path 'a').Count) { throw 'Some audio tracks are missing' }
+    if ($job.Ext -eq 'mkv' -and @(Get-Streams $src 's').Count -ne @(Get-Streams $path 's').Count) { throw 'Some subtitle tracks are missing' }
+}
+
+
 if ($Preset -eq 'gpu-detect') {
     Write-Host 'Checking whether the graphics card can encode video...' -ForegroundColor Cyan
     $g = Find-GpuEncoder -Force
+    $av1 = Find-Av1Encoder 'balanced' $false $true
+    if ($av1) { Write-Host "AV1 (8 bit): $av1" -ForegroundColor Green }
+    else { Write-Host 'AV1 hardware encoding is unavailable' -ForegroundColor Yellow }
     if ($g.Vendor) {
         Write-Host ("Found: {0} (H.264{1})" -f $gpuNames[$g.Vendor], $(if ($g.Hevc) { ' and H.265' } else { '' })) -ForegroundColor Green
         if ($cfg.Encoder -ne 'gpu') { Write-Host 'To encode on it, turn on ‹Settings > Encode video on the graphics card›.' }
@@ -345,9 +443,10 @@ if ($Preset -eq 'gpu-detect') {
     exit 0
 }
 
-if ($Preset -notin @('gallery','compare','scenes')) {
+if ($Preset -notin @('gallery','compare','scenes','montage','pano')) {
     $encName = 'CPU'
-    if ($cfg.Encoder -eq 'gpu') {
+    if ($Preset -in @('av1','av1sample')) { $encName = 'AV1' }
+    elseif ($cfg.Encoder -eq 'gpu') {
         if (Use-Gpu) { $encName = 'graphics card (' + $gpuNames[(Get-Gpu).Vendor] + ')' }
         else { $encName = 'CPU (no graphics card for encoding found)' }
     }
@@ -706,9 +805,154 @@ function Get-EffectJob($j, [string]$src, [string]$srcExt, [string]$id, $sample =
 }
 
 
+# Inspect both container data and the first decoded frames (HEVC SEI).
+function Get-HdrInfo([string]$path,[int]$index) {
+    $fields = 'stream=color_range,color_space,color_transfer,color_primaries,pix_fmt:stream_side_data=side_data_type,dv_profile,max_content,max_luminance:frame_side_data=side_data_type,max_content,max_luminance'
+    $json = (& $FFprobe -v error -select_streams $index -read_intervals '%+#4' -show_entries $fields -of json $path 2>$null) -join ''
+    if (!$json -or $LASTEXITCODE) { throw 'Could not read color information' }
+    $probe = $json | ConvertFrom-Json
+    $s = $probe.streams[0]
+    $side = @($s.side_data_list) + @($probe.frames | ForEach-Object { $_.side_data_list })
+    return @{ Stream=$s; Side=$side }
+}
+
+function Get-SdrJob($j,[string]$src) {
+    $main = Get-MainVideoIndex $src
+    if ($null -eq $main) { throw 'No video stream or image' }
+    $info = Get-HdrInfo $src $main
+    $s = $info.Stream
+    $trc = $s.color_transfer
+    if ($info.Side | Where-Object { $_.dv_profile -eq 5 }) { throw 'This Dolby Vision profile needs a compatible HDR10 or HLG base layer' }
+    if ($trc -notin 'smpte2084','arib-std-b67') { throw 'No PQ or HLG tag. Skipped to avoid distorting colors.' }
+    $algo = switch ($Value) {
+        'mobius'   { 'mobius:param=0.3' }
+        'hable'    { 'hable' }
+        'reinhard' { 'reinhard:param=0.5' }
+        default { throw 'Unknown tone mapping mode' }
+    }
+    # Infer missing primaries and matrix only after checking the transfer function.
+    $prim = switch ($s.color_primaries) {
+        'bt709' { 'bt709' }
+        'smpte432' { 'smpte432' }
+        { !$_ -or $_ -in 'unknown','bt2020' } { 'bt2020' }
+        default { throw 'Unsupported HDR color space' }
+    }
+    $matrix = switch ($s.color_space) {
+        'bt709' { 'bt709' }
+        'gbr' { 'gbr' }
+        { !$_ -or $_ -in 'unknown','bt2020nc' } { 'bt2020nc' }
+        default { throw 'Unsupported HDR color space' }
+    }
+    $range = if ($s.color_range -eq 'pc' -or $matrix -eq 'gbr') { 'full' } else { 'limited' }
+    $peak = 1000.0
+    if ($trc -eq 'smpte2084') {
+        foreach ($entry in $info.Side) {
+            if ($entry.max_content -gt 100 -and $entry.max_content -le 10000) { $peak=[double]$entry.max_content; break }
+            if ($entry.max_luminance -match '^(\d+)/([1-9]\d*)$') {
+                $nits = [double]$Matches[1]/[double]$Matches[2]
+                if ($nits -gt 100 -and $nits -le 10000) { $peak=$nits }
+            }
+        }
+    }
+    $kind = if ($trc -eq 'smpte2084') { 'PQ' } else { 'HLG' }
+    $j.Note = "$kind / $prim / $matrix / $(Format-Num $peak) nit -> SDR BT.709 / $Value"
+    $j.Replace = $false
+    $j.InArgs = @('-xerror')
+    # Linear light, 100 nit reference white. Quantize only at the end.
+    # Avoid highlight clipping from tonemap desaturation on linear RGB frames.
+    $chain = @(
+        "setparams=color_primaries=$($prim):color_trc=$($trc):colorspace=$($matrix):range=$range",
+        'zscale=t=linear:npl=100','format=gbrpf32le','zscale=p=bt709',
+        "tonemap=$($algo):desat=0:peak=$(Format-Num ($peak/100))",
+        'zscale=t=bt709:m=bt709:r=limited:d=error_diffusion','format=yuv420p'
+    )
+    foreach ($type in 'MASTERING_DISPLAY_METADATA','CONTENT_LIGHT_LEVEL','DYNAMIC_HDR_PLUS','DYNAMIC_HDR_VIVID','DOVI_RPU_BUFFER','DOVI_METADATA','ICC_PROFILE') {
+        $chain += "sidedata=mode=delete:type=$type"
+    }
+    $chain += 'setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=limited'
+    $j.Args = @('-map',"0:$main",'-map_metadata:s:v:0','-1')
+    if ($Preset -eq 'sdrpreview') {
+        $j.Ext = 'png'
+        $j.Suffix = "(SDR preview $Value)"
+        $seek = [math]::Min(30.0,(Get-OutputDuration $src)*0.3)
+        if ($seek -gt 0) { $j.InArgs += @('-ss',(Format-Num $seek)) }
+        $chain += 'scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24'
+        $j.Args += @('-vf',($chain -join ','),'-an','-frames:v','1','-update','1')
+    } else {
+        $j.Ext = 'mp4'
+        $j.Suffix = "(SDR $Value)"
+        $tags = @('-color_primaries','bt709','-colorspace','bt709','-color_trc','bt709','-color_range','tv')
+        $j.Args += @('-map','0:a?','-vf',($chain -join ',')) + (Get-VideoArgs 18) + $tags + (Get-KeepAudioArgs $src)
+    }
+    return $j
+}
+
+function Assert-SdrOutput([string]$path,[string]$src) {
+    $info = Get-HdrInfo $path 0
+    $s = $info.Stream
+    if ($s.color_space -ne 'bt709' -or $s.color_transfer -ne 'bt709' -or $s.color_primaries -ne 'bt709' -or $s.color_range -ne 'tv' -or
+        $s.pix_fmt -ne 'yuv420p' -or ($info.Side | Where-Object { $_.side_data_type -match 'Mastering display|Content light|HDR|DOVI|Dolby Vision' })) {
+        throw 'Could not verify SDR BT.709 conversion'
+    }
+    if (@(Get-Streams $src 'a').Count -ne @(Get-Streams $path 'a').Count) { throw 'Some audio tracks are missing' }
+}
+function Get-SoundEffectJob($j,[string]$src,[string]$ext) {
+    $filters = @{
+        podcast   = 'highpass=f=75,equalizer=f=270:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=1:g=2.5,acompressor=threshold=0.1:ratio=3:attack=10:release=150:makeup=1.6'
+        clarity   = 'highpass=f=110,equalizer=f=400:t=q:w=0.9:g=-3,equalizer=f=2700:t=q:w=0.8:g=4'
+        deess     = 'deesser=i=0.65:m=0.55:f=0.5,treble=g=-1.5:f=7000'
+        night     = 'acompressor=threshold=0.045:ratio=6:attack=4:release=280:makeup=2.1:knee=4'
+        bass      = 'bass=g=6:f=90:t=q:w=0.75'
+        warm      = 'bass=g=3:f=230,treble=g=-3:f=5500'
+        air       = 'treble=g=4.5:f=6500,equalizer=f=500:t=q:w=1:g=-1'
+        punch     = 'bass=f=105:g=4,equalizer=f=3500:t=q:w=1.4:g=3,acompressor=threshold=0.14:ratio=3:attack=28:release=85:makeup=1.15'
+        wide      = 'aformat=channel_layouts=stereo,stereowiden=delay=18:feedback=0.18:crossfeed=0.22:drymix=0.92'
+        haas      = 'aformat=channel_layouts=stereo,haas=left_delay=2:right_delay=9:side_gain=0.55'
+        phones    = 'aformat=channel_layouts=stereo,crossfeed=strength=0.45:range=0.6'
+        orbit     = 'aformat=channel_layouts=stereo,apulsator=hz=0.125:amount=0.9:offset_l=0:offset_r=0.5'
+        phone     = 'highpass=f=340:p=2,lowpass=f=3200:p=2,equalizer=f=1450:t=q:w=1:g=4'
+        radio     = 'highpass=f=170,lowpass=f=4600,equalizer=f=1050:t=q:w=1:g=3,volume=2,asoftclip=type=tanh,volume=0.65'
+        robot     = 'tremolo=f=73:d=0.95,aphaser=in_gain=0.8:out_gain=0.95:delay=2:decay=0.45:speed=0.8'
+        chip      = 'acrusher=bits=8:mix=0.9:samples=6:aa=0.25'
+    }
+    if (!$filters.ContainsKey($Value)) { throw 'Unknown audio effect' }
+    # Keep filter frequencies valid for low-rate sources and compensate limiter delay.
+    $filter = "aresample=48000,$($filters[$Value]),alimiter=limit=0.89:level=0:latency=1"
+    $j.Replace = $false
+    $j.InArgs = @('-xerror')
+    if ($Preset -eq 'afxpreview') {
+        $tracks = @(Get-Streams $src 'a')
+        if (!$tracks.Count) { throw 'The video has no audio - nothing to change' }
+        $chosen = @(Request-Tracks $src $tracks 'Preview uses the first selected track.' 'Which tracks to change (numbers)')
+        $index = $chosen[0]-1
+        $duration = Get-Duration $src
+        $seek = [math]::Min(30.0,[math]::Max(0.0,($duration-12)*0.3))
+        if ($seek -gt 0) { $j.InArgs += @('-ss',(Format-Num $seek)) }
+        $j.Ext = 'wav'
+        $j.Suffix = "(AFX preview $Value $($index+1))"
+        $j.Args = @('-map',"0:a:$index",'-t','12','-af',$filter,'-c:a','pcm_s16le')
+        return $j
+    }
+    # Use playable output containers when the input codec has no matching encoder.
+    $target = switch ($ext) {
+        { $_ -in 'ape','wv','dts' } { 'flac' }
+        'wmv' { 'mkv' }
+        { $_ -in 'ogv','mpg','mpeg','vob','3gp' } { 'mkv' }
+        default { $ext }
+    }
+    $j.Ext = $target
+    $j.Args = Get-SoundJobArgs $target @($filter) $src
+    $j.Suffix = "(AFX $Value$($script:soundNote))"
+    return $j
+}
+
+
 function Get-Job([string]$src, [string]$srcExt) {
     $j = @{ InArgs = @(); Args = @(); Ext = ''; Suffix = ''; Replace = $true; Pass1 = $null; Note = ''; Custom = ''; OutLabel = '' }
     if ($Preset -like 'trim*' -and $null -ne $trimStart -and $trimStart -ge (Get-Duration $src)) { throw 'Trim start is beyond the end of this file' }
+    if ($Preset -in @('av1','av1sample')) { return Get-Av1Job $j $src }
+    if ($Preset -in @('afx','afxpreview')) { return Get-SoundEffectJob $j $src $srcExt }
+    if ($Preset -in @('sdr','sdrpreview')) { return Get-SdrJob $j $src }
     if ($Preset -in @('fx','fxpreview')) { return Get-EffectJob $j $src $srcExt $Value }
     switch ($Preset) {
         'hq'       { $j = Get-HqJob $j $src }
@@ -1148,6 +1392,7 @@ function Invoke-FFmpeg([string[]]$ffArgs, [double]$total) {
         $proc.WaitForExit()
         $code = $proc.ExitCode
         foreach ($msg in ($errors.Result -split "\r?\n")) {
+            if ($Preset -in 'av1','av1sample' -and $msg -match '^Svt\[info\]') { continue }
             if ($msg) { $script:ffErrorCount++; Write-Host $msg -ForegroundColor Red }
         }
     } finally {
@@ -1166,6 +1411,8 @@ function Get-OutputDuration([string]$src) {
     $d = 0.0
     try { $d = Get-Duration $src } catch { return 0.0 }
     if ($Preset -eq 'speed') { $d = $d / [double]::Parse($Value, $inv) }
+    if ($Preset -eq 'afxpreview') { $d = [math]::Min(12.0,$d) }
+    if ($Preset -eq 'av1sample') { $d = [math]::Min(10.0,$d) }
     if ($Preset -eq 'teaser') { $d = 12 }
     if ($Preset -eq 'tgsticker') { $d = [math]::Min($d, 3) }
     if ($Preset -eq 'boomerang') { $d = 2 * [math]::Min($d, 4) }
@@ -1858,11 +2105,16 @@ if ($Preset -eq 'concat') {
     return
 }
 
-if ($Preset -in @('gallery','compare','scenes')) {
+if ($Preset -in @('gallery','compare','scenes','montage','pano')) {
     try {
         $ErrorActionPreference = 'Stop'
         Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
-        if ($Preset -eq 'scenes') {
+        if ($Preset -eq 'pano') {
+            if ($Files.Count -ne 1) { throw 'Select one video' }
+            . (Join-Path $PSScriptRoot 'pano.ps1') -SourceFile $Files[0]
+        } elseif ($Preset -eq 'montage') {
+            . (Join-Path $PSScriptRoot 'montage.ps1') -Sources $Files
+        } elseif ($Preset -eq 'scenes') {
             if ($Files.Count -ne 1) { throw 'Select one video' }
             . (Join-Path $PSScriptRoot 'scenes.ps1') -SourceFile $Files[0]
         } elseif ($Preset -eq 'compare') {
@@ -1949,6 +2201,15 @@ foreach ($src in $Files) {
             }
             if ($code -eq 0) {
                 $code = Invoke-FFmpeg (@('-n') + @($job.InArgs) + @('-i', $src) + @($job.Args) + @($out)) $total
+                # Hardware can pass the probe yet reject this resolution or input.
+                if ($job.Av1Gpu -and $code -ne 0 -and !$script:cancelled) {
+                    Write-Host 'GPU encoding failed for this file. Retrying on CPU.' -ForegroundColor Yellow
+                    [IO.File]::Delete($out)
+                    $job = Get-Av1Job $job $src -CpuOnly
+                    Write-Host "  $($job.Note)" -ForegroundColor DarkGray
+                    $job.Args += @(Get-TrackNameArgs $src)
+                    $code = Invoke-FFmpeg (@('-n') + @($job.InArgs) + @('-i',$src) + @($job.Args) + @($out)) $total
+                }
             }
         }
         if ($script:cancelled) {
@@ -1968,6 +2229,11 @@ foreach ($src in $Files) {
         if ($videoExt -contains $srcExt -and $videoExt -contains $ext) { $kind = 'V:0' }
         elseif ($audioExt -contains $ext -or $Preset -in @('extract','ringtone')) { $kind = 'a:0' }
         if (!(Test-Output $out $kind)) { throw 'Empty output file' }
+        if ($Preset -eq 'afx') {
+            if (!(Test-Output $out 'a:0') -or @(Get-Streams $src 'a').Count -ne @(Get-Streams $out 'a').Count) { throw 'Some audio tracks are missing' }
+        }
+        if ($Preset -in @('av1','av1sample')) { Assert-Av1Output $job $out $src }
+        if ($Preset -eq 'sdr') { Assert-SdrOutput $out $src }
         if ($replace -and $kind -eq 'V:0' -and $Preset -ne 'mute' -and @(Get-Streams $src 'a').Count -and !(Test-Output $out 'a:0')) {
             throw 'The file has no audio'
         }
@@ -1991,7 +2257,7 @@ foreach ($src in $Files) {
             } catch { Write-Warning "Original saved here: $saved"; $failed += $src; continue }
         } else { Publish-Output $out }
         $ok++
-        if ($Preset -eq 'fxpreview' -and !$NoPause) {
+        if ($Preset -in @('av1sample','afxpreview','fxpreview','sdrpreview') -and !$NoPause) {
             try { Invoke-Item -LiteralPath $final -ErrorAction Stop } catch { Write-Warning $final }
         }
     } catch {

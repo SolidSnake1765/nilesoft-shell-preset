@@ -46,7 +46,7 @@ $xaml = @"
   <Grid Grid.Row="1">
    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="384"/></Grid.ColumnDefinitions>
    <Grid Margin="24,16,24,16">
-    <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/><RowDefinition Height="66"/></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="66"/></Grid.RowDefinitions>
     <DockPanel Margin="0,0,0,12">
      <Button DockPanel.Dock="Right" Name="Compare" ToolTip="Drag the divider. Hold Space to see the original">
       <StackPanel Orientation="Horizontal"><Path Stroke="#C4EFE7" StrokeThickness="1.5" Data="M0,2 H5 M9,2 H14 V14 H9 M5,14 H0 V2 M7,0 V16" Margin="0,0,9,0"/><TextBlock Text="Compare"/></StackPanel>
@@ -68,7 +68,25 @@ $xaml = @"
       <TextBlock Name="Loading" Background="#CD141820" Padding="12,7" HorizontalAlignment="Center" Text="Preparing frame…" Foreground="#C0C9D7" TextWrapping="Wrap" Margin="30"/>
      </Grid>
     </Border>
-    <Grid Grid.Row="2" Margin="0,12,0,0">
+    <StackPanel Grid.Row="2" Name="Motion" Visibility="Collapsed" Margin="0,10,0,0" IsEnabled="False">
+     <DockPanel Height="30">
+      <Button Name="Play" Content="▶" Width="42" Padding="0" Background="#77E8CE" Foreground="#102824" ToolTip="Play or pause"/>
+      <Button Name="Loop" Content="↻" Width="34" Padding="0" FontSize="19" Margin="6,0" Background="#216354" ToolTip="Loop clip"/>
+      <ComboBox Name="Quality" DockPanel.Dock="Right" Width="85" SelectedIndex="0" Padding="6,4" ToolTip="Preview size">
+       <ComboBoxItem Content="480 px"/><ComboBoxItem Content="720 px"/><ComboBoxItem Content="960 px"/>
+      </ComboBox>
+      <ComboBox Name="Length" DockPanel.Dock="Right" Width="62" SelectedIndex="1" Margin="0,0,6,0" Padding="6,4" ToolTip="Clip duration">
+       <ComboBoxItem Content="3 s"/><ComboBoxItem Content="5 s"/><ComboBoxItem Content="10 s"/>
+      </ComboBox>
+      <TextBlock Name="Clock" FontFamily="Consolas" Foreground="#98EBD9" FontSize="13" Margin="5,0" TextAlignment="Center"/>
+     </DockPanel>
+     <DockPanel Height="29" Margin="0,4,0,0">
+      <TextBlock Text="Start" FontSize="12" Foreground="#B4BCC9" Margin="0,0,9,0"/>
+      <Slider Name="Seek" VerticalAlignment="Center" IsMoveToPointEnabled="True" ToolTip="Choose the start of the clip"/>
+     </DockPanel>
+     <ProgressBar Name="Position" Height="3" BorderThickness="0" Background="#343C48" Foreground="#77E8CE" Maximum="1"/>
+    </StackPanel>
+    <Grid Grid.Row="3" Margin="0,12,0,0">
      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="60"/><ColumnDefinition Width="38"/></Grid.ColumnDefinitions>
      <TextBlock Text="Intensity" FontWeight="SemiBold"/>
      <Slider Grid.Column="1" Name="Strength" Minimum="0" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" VerticalAlignment="Center" Margin="16,0,0,0" Cursor="Hand">
@@ -190,11 +208,191 @@ function Sync-Preview {
     [Windows.Controls.Canvas]::SetLeft($ui.Grip,$x-18)
     [Windows.Controls.Canvas]::SetTop($ui.Grip,$height/2-18)
     $ui.Percent.Text = "$([int]$ui.Strength.Value)%"
-    $ui.Save.IsEnabled = [bool]($g.Ready -and $g.Current -eq $g.Id -and !$g.Export)
+    $ui.Motion.IsEnabled = $ui.Save.IsEnabled = [bool]($g.Ready -and $g.Current -eq $g.Id -and !$g.Export)
 }
+
+# Cache paired JPEGs per window. Both halves share timestamps and WPF
+# blends the effect over the original without re-encoding on slider changes.
+$m = @{
+    Cache=New-Object Collections.ArrayList
+    Watch=New-Object Diagnostics.Stopwatch
+    Clip=$null; Index=0; Loop=$true; Due=$null; Playing=$false
+    Fps=24; Base=$null; Effect=$null
+}
+$playback = New-Object Windows.Threading.DispatcherTimer
+$playback.Interval = [TimeSpan]::FromMilliseconds(16)
+
+function Update-Clock {
+    $time = $ui.Seek.Value + $m.Index/$m.Fps
+    $ui.Clock.Text = '{0:hh\:mm\:ss\.f} / {1:hh\:mm\:ss}' -f [TimeSpan]::FromSeconds($time),[TimeSpan]::FromSeconds($g.Duration)
+    $ui.Position.Value = if ($m.Clip) { ($m.Index+1)/$m.Clip.Files.Count } else { 0 }
+}
+function Pause-Motion {
+    $playback.Stop()
+    $m.Watch.Reset()
+    $m.Playing=$false
+    $ui.Play.Content='▶'
+}
+function Reset-Motion {
+    Pause-Motion
+    $m.Due=$null
+    if ($g.Active.motion) {
+        $folder=$g.Active.motion.Folder
+        Stop-Task 'motion'
+        if ($folder) { [IO.Directory]::Delete($folder,$true) }
+    }
+    if ($m.Base) {
+        $ui.Before.Source=$m.Base
+        $ui.After.Source=$m.Effect
+        $m.Base=$m.Effect=$null
+    }
+    $m.Clip=$null
+    $m.Index=0
+    $ui.Loading.Visibility='Collapsed'
+    Update-Clock
+}
+function Show-Pair([int]$index) {
+    $pair = Read-Frame $m.Clip.Files[$index]
+    $w=[int]($pair.PixelWidth/2)
+    $h=$pair.PixelHeight
+    $ui.Before.Source=[Windows.Media.Imaging.CroppedBitmap]::new($pair,[Windows.Int32Rect]::new(0,0,$w,$h))
+    $ui.After.Source=[Windows.Media.Imaging.CroppedBitmap]::new($pair,[Windows.Int32Rect]::new($w,0,$w,$h))
+    $m.Index=$index
+    Update-Clock
+}
+function Play-Clip {
+    if ($m.Index -ge $m.Clip.Files.Count-1) { Show-Pair 0 }
+    if ($m.Clip.Files.Count -le 1) { return }
+    $m.First=$m.Index
+    $m.Playing=$true
+    $ui.Play.Content='Ⅱ'
+    $m.Watch.Restart()
+    $playback.Start()
+}
+function Use-Clip($clip,$play) {
+    if (!$m.Base) { $m.Base=$ui.Before.Source; $m.Effect=$ui.After.Source }
+    $m.Clip=$clip
+    $ui.Loading.Visibility='Collapsed'
+    Pause-Motion
+    Show-Pair 0
+    Sync-Preview
+    if ($play) { Play-Clip }
+}
+function Start-Motion([bool]$play) {
+    Reset-Motion
+    $limit=@(480,720,960)[$ui.Quality.SelectedIndex]
+    $length=@(3,5,10)[$ui.Length.SelectedIndex]
+    $start=Format-Num $ui.Seek.Value
+    $token="$($g.Id)-$start-$length-$limit"
+    foreach ($clip in @($m.Cache)) {
+        if ($clip.Token -eq $token) {
+            $m.Cache.Remove($clip)
+            [void]$m.Cache.Add($clip)
+            Use-Clip $clip $play
+            return
+        }
+    }
+    $factor=[math]::Min(1.0,$limit/[math]::Max($g.Frame.width,$g.Frame.height))
+    $w=[int](2*[math]::Max(1.0,[math]::Round($factor*$g.Frame.width/2)))
+    $h=[int](2*[math]::Max(1.0,[math]::Round($factor*$g.Frame.height/2)))
+    $plan=Get-EffectJob @{} $SourceFile $ext $g.Id @{width=$w;height=$h} 100
+    $graph="scale=$($w):$($h):flags=area,setsar=1,split[original][processed];[original]$($plan.Base)[left];[processed]$($plan.Graph),format=gbrp[right];[left][right]hstack=inputs=2"
+    $count=1
+    if ($play) {
+        $count=$length*$m.Fps
+        $graph+=",fps=$($m.Fps):round=up"
+    }
+    $folder=Join-Path $g.Path ([guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($folder)
+    $pattern=Join-Path ($folder.Replace('%','%%')) '%04d.jpg'
+    $options=@('-ss',$start,'-t',"$length",'-i',$SourceFile,'-map',"0:$($g.Main)",'-an','-vf',$graph,'-frames:v',"$count",'-q:v','3','-threads','2','-f','image2')
+    Start-Task 'motion' $token $pattern $options
+    $g.Active.motion.Folder=$folder
+    $g.Active.motion.Play=$play
+    $ui.Loading.Text='Preparing clip…'
+    $ui.Loading.Visibility='Visible'
+    $ui.Play.Content='■'
+    $timer.Start()
+}
+function Finish-Motion($task) {
+    $clip=$null
+    $g.Active.Remove('motion')
+    try {
+        $files=[IO.Directory]::GetFiles($task.Folder,'*.jpg')
+        [array]::Sort($files)
+        if ($task.Proc.ExitCode -or !$files.Count) { throw ('Could not render the frame' + ' ' + $task.Error.Result) }
+        $clip=@{Token=$task.Id;Files=$files;Folder=$task.Folder}
+        Use-Clip $clip $task.Play
+        if ($task.Play) {
+            [void]$m.Cache.Add($clip)
+            while ($m.Cache.Count -gt 3) {
+                [IO.Directory]::Delete($m.Cache[0].Folder,$true)
+                $m.Cache.RemoveAt(0)
+            }
+        } else {
+            $m.Clip=$null
+            [IO.Directory]::Delete($task.Folder,$true)
+            Update-Clock
+        }
+    } catch {
+        if (!$task.Play -or !$m.Cache.Contains($clip)) {
+            if ([IO.Directory]::Exists($task.Folder)) { [IO.Directory]::Delete($task.Folder,$true) }
+        }
+        throw
+    } finally { $task.Proc.Dispose() }
+}
+function Motion-Error($message) {
+    Reset-Motion
+    Sync-Preview
+    Set-Notice $message $true
+}
+$playback.Add_Tick({
+    try {
+        $index=$m.First+[math]::Floor($m.Watch.Elapsed.TotalSeconds*$m.Fps)
+        if ($index -ge $m.Clip.Files.Count) {
+            if (!$m.Loop) {
+                Show-Pair ($m.Clip.Files.Count-1)
+                Pause-Motion
+                return
+            }
+            $index=$index%$m.Clip.Files.Count
+        }
+        if ($index -ne $m.Index) { Show-Pair $index }
+    } catch { Motion-Error $_.Exception.Message }
+})
+$ui.Play.Add_Click({
+    try {
+        if ($g.Active.motion) { Reset-Motion; Sync-Preview }
+        elseif ($m.Playing) { Pause-Motion }
+        elseif ($m.Clip) { Play-Clip }
+        else { Start-Motion $true }
+    } catch { Motion-Error $_.Exception.Message }
+})
+$ui.Loop.Add_Click({
+    $m.Loop=!$m.Loop
+    $ui.Loop.Background=if ($m.Loop) { '#216354' } else { '#2B303B' }
+})
+function Change-Motion {
+    if (!$g.Ready -or $g.Export) { return }
+    $resume=$m.Playing -or $g.Active.motion.Play -or ($m.Resume -and $null -ne $m.Due)
+    Reset-Motion
+    $m.Resume=$resume
+    $m.Due=[DateTime]::UtcNow.AddMilliseconds(240)
+    $timer.Start()
+}
+$ui.Seek.Add_ValueChanged({ Change-Motion })
+$ui.Length.Add_SelectionChanged({ Change-Motion })
+$ui.Quality.Add_SelectionChanged({ Change-Motion })
 
 function Set-Profile($id) {
     if ($g.Export -or !$catalog.Contains($id) -or ($id -eq $g.Id -and $g.Current -eq $id)) { return }
+    if ($g.Id -and $isVideo) {
+        Reset-Motion
+        if ($ui.Seek.Value -ne $g.SampleTime) {
+            $m.Resume=$false
+            $m.Due=[DateTime]::UtcNow
+        }
+    }
     if ($g.Id) {
         $catalog[$g.Id].Button.BorderBrush = 'Transparent'
         $catalog[$g.Id].Button.Background = '#252B35'
@@ -325,6 +523,12 @@ function Start-Sample {
     if ($isVideo) {
         $g.Duration = Get-OutputDuration $SourceFile
         $pos = [math]::Min(30.0,$g.Duration*0.3)
+        $g.Main=$mainIndex
+        $g.SampleTime=if ($pos -ge 1) { $pos } else { 0 }
+        $ui.Motion.Visibility='Visible'
+        $ui.Seek.Maximum=[math]::Max(0.0,$g.Duration-0.1)
+        $ui.Seek.Value=$g.SampleTime
+        Update-Clock
         if ($pos -ge 1) { $a += @('-ss',(Format-Num $pos)) }
     }
     $sar = 'if(gt(sar,0),sar,1)'
@@ -356,6 +560,11 @@ function Set-Busy($busy) {
 }
 
 function Start-Export {
+    if ($isVideo) {
+        Pause-Motion
+        $m.Due=$null
+        if ($g.Active.motion) { Reset-Motion }
+    }
     $id = $g.Id
     $strength = [int]$ui.Strength.Value
     $job = Get-EffectJob @{InArgs=@()} $SourceFile $ext $id $null $strength
@@ -473,6 +682,13 @@ function Update-Gallery {
                 $task.Line = $task.Proc.StandardOutput.ReadLineAsync()
             }
         }
+        if ($key -eq 'motion') {
+            try {
+                if ($task.Proc.HasExited) { Finish-Motion $task }
+                elseif (([DateTime]::UtcNow - $task.Started).TotalSeconds -gt 120) { throw 'Could not render the frame' }
+            } catch { Motion-Error $_.Exception.Message }
+            continue
+        }
         if ($task.Proc.HasExited) { Complete-Task $key $task }
         elseif ($key -ne 'save' -and ([DateTime]::UtcNow - $task.Started).TotalSeconds -gt 45) {
             Stop-Task $key
@@ -483,6 +699,9 @@ function Update-Gallery {
     if ($g.Active.full -and $g.Active.full.Id -ne $g.Id) { Stop-Task 'full' }
     if (!$g.Active.full -and $g.Current -ne $g.Id -and $g.Failed -ne $g.Id) {
         Start-Preview 'full' $g.Id
+    }
+    if ($m.Due -and $g.Ready -and $g.Current -eq $g.Id -and [DateTime]::UtcNow -ge $m.Due) {
+        try { Start-Motion $m.Resume } catch { Motion-Error $_.Exception.Message }
     }
     foreach ($slot in 'tile1','tile2') {
         if (!$g.Todo.Count -or $g.Active[$slot]) { continue }
@@ -495,7 +714,7 @@ function Update-Gallery {
         Start-Preview $slot $next
     }
     if ($g.Ready -and $g.Current -eq $g.Id -and !$ui.Save.IsEnabled) { Sync-Preview }
-    if ($g.Done -eq $catalog.Count -and !$g.Active.Count) { $timer.Stop() }
+    if ($g.Done -eq $catalog.Count -and !$g.Active.Count -and !$m.Due) { $timer.Stop() }
 }
 
 function Set-Divider($eventArgs) {
@@ -503,6 +722,7 @@ function Set-Divider($eventArgs) {
     Sync-Preview
 }
 function Show-Failure($message) {
+    Pause-Motion
     $timer.Stop()
     foreach ($key in @($g.Active.Keys)) { Stop-Task $key }
     $g.Export = $null
@@ -530,7 +750,7 @@ $ui.Reveal.Add_Click({
 $ui.Cancel.Add_Click({ if ($g.Export) { Stop-Export } else { $window.Close() } })
 $window.Add_PreviewKeyDown({
     if ($_.Key -eq 'Space') { $_.Handled = $true; $g.Holding = $true; Sync-Preview }
-    if ($g.Compare -and !$ui.Strength.IsKeyboardFocusWithin -and $_.Key -in @('Left','Right')) {
+    if ($g.Compare -and !$ui.Motion.IsKeyboardFocusWithin -and !$ui.Strength.IsKeyboardFocusWithin -and $_.Key -in @('Left','Right')) {
         $_.Handled = $true
         $step = if ($_.Key -eq 'Left') { -0.05 } else { 0.05 }
         $g.Split = [math]::Max(0.0,[math]::Min(1.0,$g.Split+$step))
@@ -561,6 +781,7 @@ $window.Add_Closing({
 try {
     [void]$window.ShowDialog()
 } finally {
+    Pause-Motion
     $timer.Stop()
     foreach ($key in @($g.Active.Keys)) { Stop-Task $key }
     foreach ($tmp in @($script:owned.Keys)) { if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) } }

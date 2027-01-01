@@ -70,6 +70,79 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 				tip='Visually lossless, fast. Not every Telegram client plays it'
 				cmd='powershell.exe' args='@ff_run -Preset hq -Value h265gpu @sel(true," ")')
 		}
+		menu(mode='multiple' title='AV1' tip='Always creates a copy. Falls back to CPU if GPU encoding is unavailable')
+		{
+			menu(mode='multiple' where=sel.count==1 title='MP4 sample · 10 seconds' tip='Save the beginning and open it in your player')
+			{
+				item(mode='multiple' title='Balanced quality and size'
+					cmd='powershell.exe' args='@ff_run -Preset av1sample -Value mp4:balanced @sel(true," ")')
+				item(mode='multiple' title='High quality'
+					tip='More detail, usually a larger file'
+					cmd='powershell.exe' args='@ff_run -Preset av1sample -Value mp4:quality @sel(true," ")')
+				item(mode='multiple' title='Compact file'
+					tip='Stronger compression, some detail may be lost'
+					cmd='powershell.exe' args='@ff_run -Preset av1sample -Value mp4:compact @sel(true," ")')
+			}
+			separator()
+			menu(mode='multiple' title='MP4 · AAC' tip='All audio tracks, no subtitles')
+			{
+				item(mode='multiple' title='Balanced quality and size'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mp4:balanced @sel(true," ")')
+				item(mode='multiple' title='High quality'
+					tip='More detail, usually a larger file'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mp4:quality @sel(true," ")')
+				item(mode='multiple' title='Compact file'
+					tip='Stronger compression, some detail may be lost'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mp4:compact @sel(true," ")')
+			}
+			menu(mode='multiple' title='MKV · original audio' tip='All audio tracks and subtitles')
+			{
+				item(mode='multiple' title='Balanced quality and size'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mkv:balanced @sel(true," ")')
+				item(mode='multiple' title='High quality'
+					tip='More detail, usually a larger file'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mkv:quality @sel(true," ")')
+				item(mode='multiple' title='Compact file'
+					tip='Stronger compression, some detail may be lost'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value mkv:compact @sel(true," ")')
+			}
+			menu(mode='multiple' title='WebM · Opus' tip='For the web, no subtitles')
+			{
+				item(mode='multiple' title='Balanced quality and size'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value webm:balanced @sel(true," ")')
+				item(mode='multiple' title='High quality'
+					tip='More detail, usually a larger file'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value webm:quality @sel(true," ")')
+				item(mode='multiple' title='Compact file'
+					tip='Stronger compression, some detail may be lost'
+					cmd='powershell.exe' args='@ff_run -Preset av1 -Value webm:compact @sel(true," ")')
+			}
+		}
+		menu(mode='multiple' title='HDR → SDR' tip='For PQ and HLG. Save a separate BT.709 MP4')
+		{
+			menu(mode='multiple' where=sel.count==1 title='Preview' tip='Save and open the result as a PNG')
+			{
+				item(mode='multiple' title='Balanced · Mobius'
+					tip='Preserve natural midtones'
+					cmd='powershell.exe' args='@ff_run -Preset sdrpreview -Value mobius @sel(true," ")')
+				item(mode='multiple' title='Cinema · Hable'
+					tip='Deeper shadows and smooth highlights'
+					cmd='powershell.exe' args='@ff_run -Preset sdrpreview -Value hable @sel(true," ")')
+				item(mode='multiple' title='Bright · Reinhard'
+					tip='Soft highlight roll-off'
+					cmd='powershell.exe' args='@ff_run -Preset sdrpreview -Value reinhard @sel(true," ")')
+			}
+			separator()
+			item(mode='multiple' title='Balanced · Mobius'
+				tip='Preserve natural midtones'
+				cmd='powershell.exe' args='@ff_run -Preset sdr -Value mobius @sel(true," ")')
+			item(mode='multiple' title='Cinema · Hable'
+				tip='Deeper shadows and smooth highlights'
+				cmd='powershell.exe' args='@ff_run -Preset sdr -Value hable @sel(true," ")')
+			item(mode='multiple' title='Bright · Reinhard'
+				tip='Soft highlight roll-off'
+				cmd='powershell.exe' args='@ff_run -Preset sdr -Value reinhard @sel(true," ")')
+		}
 		menu(mode='multiple' title='Compress')
 		{
 			item(mode='multiple' title='H.264 (plays everywhere)'
@@ -245,6 +318,12 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 				tip='Instant and lossless, all tracks and subtitles are kept'
 				cmd='powershell.exe' args='@ff_run -Preset remux-mkv @sel(true," ")')
 		}
+		item(mode='multiple' where=sel.count==1 title='Panoramic video…' window='hidden'
+			tip='Choose a view and export a flat video or frame'
+			cmd='powershell.exe' args='-STA @ff_run -Preset pano @sel(true," ")')
+		item(mode='multiple' where=sel.count>1 title='Smart montage…' window='hidden'
+			tip='Arrange clips, choose transitions and crossfade audio'
+			cmd='powershell.exe' args='-STA @ff_run -Preset montage @sel(true," ")')
 		item(mode='multiple' where=sel.count>1 title='Join the selected into one file'
 			tip='In alphabetical order, without re-encoding. The files must have the same parameters (for example, parts of one recording)'
 			cmd='powershell.exe' args='@ff_run -Preset concat @sel(true," ")')
@@ -301,6 +380,133 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 			item(mode='multiple' title='Pick audio tracks…'
 				tip='Lists the tracks with their names and keeps the ones you pick - one or several. Without re-encoding'
 				cmd='powershell.exe' args='@ff_run -Preset pickaudio @sel(true," ")')
+			menu(mode='multiple' title='Effects')
+			{
+				menu(mode='multiple' where=sel.count==1 title='Audio preview…' tip='Save up to 12 seconds as WAV and open in the player')
+				{
+					menu(mode='multiple' title='Voice and speech')
+					{
+						item(mode='multiple' title='Podcast'
+							tip='Reduce rumble and even out speech'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value podcast @sel(true," ")')
+						item(mode='multiple' title='Speech clarity'
+							tip='Bring out consonants and reduce rumble'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value clarity @sel(true," ")')
+						item(mode='multiple' title='De-esser'
+							tip='Tame harsh S and SH sounds'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value deess @sel(true," ")')
+						item(mode='multiple' title='Night mode'
+							tip='Reduce the gap between quiet and loud scenes'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value night @sel(true," ")')
+					}
+					menu(mode='multiple' title='Tone')
+					{
+						item(mode='multiple' title='Deep bass'
+							tip='Boost low frequencies near 90 Hz'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value bass @sel(true," ")')
+						item(mode='multiple' title='Warm tone'
+							tip='Add warmth and soften the highs'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value warm @sel(true," ")')
+						item(mode='multiple' title='Air'
+							tip='Brighten the high end'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value air @sel(true," ")')
+						item(mode='multiple' title='Punch'
+							tip='Emphasize bass and drum attacks'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value punch @sel(true," ")')
+					}
+					menu(mode='multiple' title='Stereo and space')
+					{
+						item(mode='multiple' title='Wide stereo'
+							tip='Widen the stereo image. Stereo output'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value wide @sel(true," ")')
+						item(mode='multiple' title='Mono to stereo'
+							tip='Haas effect for mono recordings'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value haas @sel(true," ")')
+						item(mode='multiple' title='Headphone crossfeed'
+							tip='Soften hard stereo separation. Stereo output'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value phones @sel(true," ")')
+						item(mode='multiple' title='8D panning'
+							tip='Slow left-right panning for headphones'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value orbit @sel(true," ")')
+					}
+					menu(mode='multiple' title='Sound design')
+					{
+						item(mode='multiple' title='Telephone'
+							tip='Narrow telephone frequency band'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value phone @sel(true," ")')
+						item(mode='multiple' title='Vintage radio'
+							tip='Rolled-off lows and highs with gentle distortion'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value radio @sel(true," ")')
+						item(mode='multiple' title='Robot'
+							tip='Metallic voice modulation'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value robot @sel(true," ")')
+						item(mode='multiple' title='8-bit sound'
+							tip='Crunchy retro console sound'
+							cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value chip @sel(true," ")')
+					}
+				}
+				separator()
+				menu(mode='multiple' title='Voice and speech')
+				{
+					item(mode='multiple' title='Podcast'
+						tip='Reduce rumble and even out speech'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value podcast @sel(true," ")')
+					item(mode='multiple' title='Speech clarity'
+						tip='Bring out consonants and reduce rumble'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value clarity @sel(true," ")')
+					item(mode='multiple' title='De-esser'
+						tip='Tame harsh S and SH sounds'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value deess @sel(true," ")')
+					item(mode='multiple' title='Night mode'
+						tip='Reduce the gap between quiet and loud scenes'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value night @sel(true," ")')
+				}
+				menu(mode='multiple' title='Tone')
+				{
+					item(mode='multiple' title='Deep bass'
+						tip='Boost low frequencies near 90 Hz'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value bass @sel(true," ")')
+					item(mode='multiple' title='Warm tone'
+						tip='Add warmth and soften the highs'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value warm @sel(true," ")')
+					item(mode='multiple' title='Air'
+						tip='Brighten the high end'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value air @sel(true," ")')
+					item(mode='multiple' title='Punch'
+						tip='Emphasize bass and drum attacks'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value punch @sel(true," ")')
+				}
+				menu(mode='multiple' title='Stereo and space')
+				{
+					item(mode='multiple' title='Wide stereo'
+						tip='Widen the stereo image. Stereo output'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value wide @sel(true," ")')
+					item(mode='multiple' title='Mono to stereo'
+						tip='Haas effect for mono recordings'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value haas @sel(true," ")')
+					item(mode='multiple' title='Headphone crossfeed'
+						tip='Soften hard stereo separation. Stereo output'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value phones @sel(true," ")')
+					item(mode='multiple' title='8D panning'
+						tip='Slow left-right panning for headphones'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value orbit @sel(true," ")')
+				}
+				menu(mode='multiple' title='Sound design')
+				{
+					item(mode='multiple' title='Telephone'
+						tip='Narrow telephone frequency band'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value phone @sel(true," ")')
+					item(mode='multiple' title='Vintage radio'
+						tip='Rolled-off lows and highs with gentle distortion'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value radio @sel(true," ")')
+					item(mode='multiple' title='Robot'
+						tip='Metallic voice modulation'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value robot @sel(true," ")')
+					item(mode='multiple' title='8-bit sound'
+						tip='Crunchy retro console sound'
+						cmd='powershell.exe' args='@ff_run -Preset afx -Value chip @sel(true," ")')
+				}
+			}
 			item(mode='multiple' title='Clean up voice noise'
 				tip='Noise reduction and hum cut. The video is not re-encoded'
 				cmd='powershell.exe' args='@ff_run -Preset voice @sel(true," ")')
@@ -419,6 +625,131 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 			cmd='powershell.exe' args='@ff_run -Preset silence @sel(true," ")')
 		menu(mode='multiple' title='Effects')
 		{
+			menu(mode='multiple' where=sel.count==1 title='Audio preview…' tip='Save up to 12 seconds as WAV and open in the player')
+			{
+				menu(mode='multiple' title='Voice and speech')
+				{
+					item(mode='multiple' title='Podcast'
+						tip='Reduce rumble and even out speech'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value podcast @sel(true," ")')
+					item(mode='multiple' title='Speech clarity'
+						tip='Bring out consonants and reduce rumble'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value clarity @sel(true," ")')
+					item(mode='multiple' title='De-esser'
+						tip='Tame harsh S and SH sounds'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value deess @sel(true," ")')
+					item(mode='multiple' title='Night mode'
+						tip='Reduce the gap between quiet and loud scenes'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value night @sel(true," ")')
+				}
+				menu(mode='multiple' title='Tone')
+				{
+					item(mode='multiple' title='Deep bass'
+						tip='Boost low frequencies near 90 Hz'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value bass @sel(true," ")')
+					item(mode='multiple' title='Warm tone'
+						tip='Add warmth and soften the highs'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value warm @sel(true," ")')
+					item(mode='multiple' title='Air'
+						tip='Brighten the high end'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value air @sel(true," ")')
+					item(mode='multiple' title='Punch'
+						tip='Emphasize bass and drum attacks'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value punch @sel(true," ")')
+				}
+				menu(mode='multiple' title='Stereo and space')
+				{
+					item(mode='multiple' title='Wide stereo'
+						tip='Widen the stereo image. Stereo output'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value wide @sel(true," ")')
+					item(mode='multiple' title='Mono to stereo'
+						tip='Haas effect for mono recordings'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value haas @sel(true," ")')
+					item(mode='multiple' title='Headphone crossfeed'
+						tip='Soften hard stereo separation. Stereo output'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value phones @sel(true," ")')
+					item(mode='multiple' title='8D panning'
+						tip='Slow left-right panning for headphones'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value orbit @sel(true," ")')
+				}
+				menu(mode='multiple' title='Sound design')
+				{
+					item(mode='multiple' title='Telephone'
+						tip='Narrow telephone frequency band'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value phone @sel(true," ")')
+					item(mode='multiple' title='Vintage radio'
+						tip='Rolled-off lows and highs with gentle distortion'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value radio @sel(true," ")')
+					item(mode='multiple' title='Robot'
+						tip='Metallic voice modulation'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value robot @sel(true," ")')
+					item(mode='multiple' title='8-bit sound'
+						tip='Crunchy retro console sound'
+						cmd='powershell.exe' args='@ff_run -Preset afxpreview -Value chip @sel(true," ")')
+				}
+			}
+			separator()
+			menu(mode='multiple' title='Voice and speech')
+			{
+				item(mode='multiple' title='Podcast'
+					tip='Reduce rumble and even out speech'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value podcast @sel(true," ")')
+				item(mode='multiple' title='Speech clarity'
+					tip='Bring out consonants and reduce rumble'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value clarity @sel(true," ")')
+				item(mode='multiple' title='De-esser'
+					tip='Tame harsh S and SH sounds'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value deess @sel(true," ")')
+				item(mode='multiple' title='Night mode'
+					tip='Reduce the gap between quiet and loud scenes'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value night @sel(true," ")')
+			}
+			menu(mode='multiple' title='Tone')
+			{
+				item(mode='multiple' title='Deep bass'
+					tip='Boost low frequencies near 90 Hz'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value bass @sel(true," ")')
+				item(mode='multiple' title='Warm tone'
+					tip='Add warmth and soften the highs'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value warm @sel(true," ")')
+				item(mode='multiple' title='Air'
+					tip='Brighten the high end'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value air @sel(true," ")')
+				item(mode='multiple' title='Punch'
+					tip='Emphasize bass and drum attacks'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value punch @sel(true," ")')
+			}
+			menu(mode='multiple' title='Stereo and space')
+			{
+				item(mode='multiple' title='Wide stereo'
+					tip='Widen the stereo image. Stereo output'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value wide @sel(true," ")')
+				item(mode='multiple' title='Mono to stereo'
+					tip='Haas effect for mono recordings'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value haas @sel(true," ")')
+				item(mode='multiple' title='Headphone crossfeed'
+					tip='Soften hard stereo separation. Stereo output'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value phones @sel(true," ")')
+				item(mode='multiple' title='8D panning'
+					tip='Slow left-right panning for headphones'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value orbit @sel(true," ")')
+			}
+			menu(mode='multiple' title='Sound design')
+			{
+				item(mode='multiple' title='Telephone'
+					tip='Narrow telephone frequency band'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value phone @sel(true," ")')
+				item(mode='multiple' title='Vintage radio'
+					tip='Rolled-off lows and highs with gentle distortion'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value radio @sel(true," ")')
+				item(mode='multiple' title='Robot'
+					tip='Metallic voice modulation'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value robot @sel(true," ")')
+				item(mode='multiple' title='8-bit sound'
+					tip='Crunchy retro console sound'
+					cmd='powershell.exe' args='@ff_run -Preset afx -Value chip @sel(true," ")')
+			}
+			separator()
 			item(mode='multiple' title='Fade in and out'
 				tip='The sound fades in over 2 seconds at the start and fades out over 3 at the end'
 				cmd='powershell.exe' args='@ff_run -Preset fade @sel(true," ")')

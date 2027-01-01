@@ -2,19 +2,41 @@
 
 # Nilesoft Shell preset: FFmpeg in the right-click menu
 
-My personal right-click menu for Windows Explorer. The main feature is the **FFmpeg menu**: convert,
-compress, trim and fix video, audio and images in a couple of clicks, including fast encoding on
-NVIDIA, AMD and Intel graphics. Plus 11 themes to choose from, Everything search, hashes, batch rename, share-as-link, disk images, power options and more.
-The menu comes in English and Russian. What every item does: [MENU.en.md](MENU.en.md).
+A Windows File Explorer preset in English and Russian. Select files, right-click and choose **FFmpeg** to compress video, trim a recording, extract audio or edit images. The preset also includes 11 themes, Everything search, batch renaming and file hashes.
+
+**[Download the latest release](https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/latest)** · [Setup](#install-nilesoft-shell) · [All commands](MENU.en.md) · [Changelog](CHANGELOG.en.md)
+
+Extract the entire `nilesoft-shell-preset-*.zip` archive and run **Install.cmd**. Requires **Nilesoft Shell 1.9.18+**. Install **FFmpeg 9.0+** with **ffprobe** separately for media tools. Tested on Windows 11.
+
+## FFmpeg highlights
+
+The **effect gallery** offers 50 photo profiles and 54 video profiles. Select one file, open **Photo effects** or **Video effects** and choose **Effect gallery**. Loop a video clip, drag the divider to compare it with the original and adjust intensity during playback.
+
+![Split preview in the effect gallery with a test video, Russian interface](docs/screenshots/10-gallery.png)
+
+<details>
+<summary><b>Montage, scene splitting and two-file comparison</b></summary>
+
+**FFmpeg → Smart montage…** combines multiple videos. Arrange clips, choose transitions and review each cut before exporting.
 
 **FFmpeg → Split by scene…** detects hard cuts in a single video. Review the frames before and after each cut, remove unwanted boundaries and save clips to a new folder.
 
 **FFmpeg → Split comparison** — select two images, two videos or one of each. Drag the divider and save a PNG frame or an MP4 video.
 
-**FFmpeg → Photo effects / Video effects** includes 54 profiles including CRTs, VHS, cinema and art. Select one file and open **Effect gallery** to compare styles on your own frame, adjust intensity and save a copy.
+</details>
 
-Made and tested on **Windows 11** with **Nilesoft Shell 1.9.18**.
+<details>
+<summary><b>360° and 180° video, HDR to SDR, AV1 and 16 audio effects</b></summary>
 
+**FFmpeg → Panoramic video…** lets you drag to frame a view and export a flat MP4 or PNG from 360° or 180° footage.
+
+**FFmpeg → AV1** offers MP4, MKV and WebM with three quality profiles. Check player compatibility with a ten-second MP4 sample.
+
+**FFmpeg → HDR → SDR** adapts PQ and HLG video for SDR displays. Preview one of three profiles in PNG and save a separate BT.709 MP4.
+
+**FFmpeg → Effects** for audio and **FFmpeg → Audio → Effects** for video include 16 profiles from speech processing to 8D panning. Preview up to 12 seconds as WAV for a single file.
+
+</details>
 
 ## What it looks like
 
@@ -65,7 +87,8 @@ The easiest way to make your own theme is to copy any of these: the settings are
 
 ---
 
-## What is inside
+<details>
+<summary><b>What is inside</b></summary>
 
 | What | Why |
 |---|---|
@@ -76,13 +99,11 @@ The easiest way to make your own theme is to copy any of these: the settings are
 | `CHANGELOG.en.md`, `CHANGELOG.md` | Changelog by version |
 | `docs/screenshots` | Screenshots for this page (`themes/` has every theme) |
 | `dev/` | For those who want to change the menu: file generators, the translation dictionary and a checker |
+| `tests/` | Automated checks for menus, media processing and setup |
 
-Download: the green **Code → Download ZIP** button on GitHub (or the Releases section),
-then extract the **whole** archive to any folder.
+</details>
 
----
-
-## Step 0. Install Nilesoft Shell
+## Install Nilesoft Shell
 
 There is no menu without it. <https://nilesoft.org/download> has two options, both work:
 
@@ -93,18 +114,25 @@ There is no menu without it. <https://nilesoft.org/download> has two options, bo
 Then install the programs you want from the [list below](#required-programs). This is optional:
 without a program you simply do not get its items. If you install one later, run the preset setup again.
 
-## Option 1. Automatic setup (easier)
+## Install or update the preset
 
 1. Run **Install.cmd**. Choose the menu language, Nilesoft folder and [theme](#themes).
 2. Review the paths to FFmpeg, Everything and LosslessCut. Enter accepts the first match. A dash disables the integration. The setup checks only the chosen FFmpeg build before requesting administrator rights.
 3. Approve the Windows prompt to back up the old menu and copy the new files. Confirm the source of an unrecognized Nilesoft build only if you trust it.
 4. Choose whether to register Nilesoft and restart Explorer. First-time setup requires registration.
 
-FFmpeg needs ffprobe in the same folder. Playback appears only with ffplay.
+Keep `ffprobe.exe` next to `ffmpeg.exe`. Only the **Play in ffplay** command requires `ffplay.exe`. Gallery playback works without it.
+
+<details>
+<summary><b>Installer checks and command-line options</b></summary>
+
 Running setup as administrator or with `-Yes` skips FFmpeg and GPU probes. Use **FFmpeg → Settings → Check graphics card** afterwards.
 For isolated tests, use `-Offline -Target <folder> -NoRegister -NoElevate -Yes` with a disposable Nilesoft folder. This still copies files. `-NoProbe` alone keeps program discovery enabled.
 
-## Option 2. Manual setup
+</details>
+
+<details>
+<summary><b>Manual setup and registration</b></summary>
 
 1. Open the Nilesoft Shell folder (the one with `shell.exe`: usually `C:/Program Files/Nilesoft Shell`, for the portable one wherever you extracted it). Save its `shell.nss`
    file and `imports` folder somewhere: that is your current menu.
@@ -116,13 +144,13 @@ For isolated tests, use `-Offline -Target <folder> -NoRegister -NoElevate -Yes` 
    If they are installed the usual way, do nothing: the menu finds them itself.
 4. Open a **terminal as administrator** in the Nilesoft Shell folder and run:
    ```
-   shell.exe -register -treat -restart
+   .\shell.exe -register -treat -restart
    ```
    (`-treat` turns off the short Windows 11 menu, `-restart` restarts Explorer).
 5. If you have Intel graphics (or GPU encoding did not show up), right-click any video →
    **FFmpeg → Settings → Check graphics card**.
 
----
+</details>
 
 ## Required programs
 
@@ -140,33 +168,19 @@ Already part of Windows, nothing to install: PowerShell 5.1, curl, disk check, I
 
 ### Which FFmpeg version
 
-- **FFmpeg 9.0 or newer** is recommended for all features. Split comparison was tested with 9.0.2. Setup warns about older versions but still allows installation.
-- You need a build **with x264 and x265** (a GPL build). Both builds from gyan.dev work,
-  `essentials` and `full`: they have everything the menu uses (x264, x265, AV1, WebP, stabilization,
-  GPU encoders). BtbN builds work too, but only the `gpl` variant, not `lgpl`.
-  `winget install Gyan.FFmpeg` installs the full build.
-- Manual way: download `ffmpeg-release-essentials.7z` (or `full`) and extract it anywhere
+- **FFmpeg 9.0 or newer** is recommended for all features. Preset 1.2.0 was tested with FFmpeg 9.0.2. Setup warns about older versions but still allows installation.
+- Use a full GPL build with `libx264`, `libx265` and either `libsvtav1` or `libaom-av1`. HDR to SDR requires `zscale` and `tonemap`. Panoramic video uses `v360`. Filters vary by build.
+- Manual way: download `ffmpeg-release-full.7z` and extract it anywhere
   (for example `C:/ffmpeg`). Inside there is a `bin` folder with `ffmpeg.exe`, `ffprobe.exe` and `ffplay.exe`.
 
 ### Encoding on the graphics card
 
-The menu can encode video on the graphics card, which is many times faster than the CPU:
-
-| Graphics | Technology | Needs |
-|---|---|---|
-| NVIDIA GeForce GTX 900 and newer | NVENC | A recent NVIDIA driver |
-| AMD Radeon RX 400 and newer, Ryzen CPUs with integrated graphics | AMF | AMD Adrenalin driver |
-| Intel integrated graphics (6th gen Core and newer), Intel Arc | Quick Sync | Intel driver |
-
-The card is detected automatically: the menu tries to encode half a second of test video and remembers
-what worked. Not every older card can do H.265; then the CPU handles H.265.
-Without a suitable card the "on the graphics card" items are hidden and the CPU does everything
-(slower, but even better quality per megabyte).
+The menu tests NVIDIA NVENC, AMD AMF and Intel Quick Sync by encoding a sample. H.264 support does not guarantee AV1 support. If hardware AV1 encoding is unavailable or fails, the menu retries on the CPU. The GPU accelerates encoding while gallery filters run on the CPU.
 
 Turn it on in the menu: **FFmpeg → Settings → Encode video on the graphics card**.
 After changing the card or the driver: **FFmpeg → Settings → Check graphics card**.
 
-> To be honest: NVIDIA encoding is tested on a real card. For AMD and Intel the settings were checked
+> H.264 NVENC was tested on NVIDIA hardware. For AMD and Intel the settings were checked
 > against the documentation and ffmpeg itself, but the preset has not been run on real AMD or Intel graphics yet.
 > If something is wrong, turn GPU encoding off and report it in Issues.
 
@@ -224,10 +238,10 @@ The preset is built with portable programs in mind: **nothing has to be installe
   (the name contains the program name, up to two levels from a drive root plus two levels inside, for example `D:/Soft/ffmpeg-9.0/bin`).
   Portable Everything needs administrator rights to index drives (see above).
 - **Moved the Nilesoft Shell folder?** Run `Install.cmd` again (or register it by hand:
-  `shell.exe -register -treat -restart` from the new folder as administrator). The menu scripts take their path
+  `.\shell.exe -register -treat -restart` from the new folder as administrator). The menu scripts take their path
   from the Nilesoft folder, so nothing inside needs editing.
 - **Moved FFmpeg, Everything or LosslessCut?** Run `Install.cmd` again or put the new path into `imports/paths.nss`.
-- **What the preset leaves outside its folder**: the Nilesoft registration in Windows (`shell.exe -unregister` removes it),
+- **What the preset leaves outside its folder**: the Nilesoft registration in Windows (`.\shell.exe -unregister` removes it),
   its settings in the registry key `HKEY_CURRENT_USER/Software/Nilesoft-FFmpeg-menu` and the rename undo file
   in `%LOCALAPPDATA%`. Nothing else.
 
@@ -255,15 +269,14 @@ and empty submenus are not shown.
 
 ## Troubleshooting
 
-- **A theme or a `.nss` edit did not apply.** Ctrl + right-click the desktop: Nilesoft rereads the settings.
+- **A theme or a `.nss` edit did not apply.** Ctrl + right-click an empty area of the taskbar. Repeat if needed.
 - **The menu did not change.** Restart Explorer or the computer. If that does not help, open a terminal
-  as administrator in the Nilesoft Shell folder and run `shell.exe -register -treat -restart`.
+  as administrator in the Nilesoft Shell folder and run `.\shell.exe -register -treat -restart`.
 - **All items are gone or the menu looks odd.** Nilesoft writes errors to `shell.log` in its folder.
   Usually it is a typo after editing a `.nss` file by hand. Restore the file from `backup` or run the setup again.
 - **The FFmpeg window closed with an error.** FFmpeg → Settings → turn on "Always wait for Enter at the end",
   repeat and read the error message.
-- **Processing suddenly slows down near the end and the window shows "CPU 0%".** ffmpeg is waiting for the disk, which
-  cannot keep up with writing (happens with nearly full SSDs and with HDDs on big files). Free up space or save results to another drive.
+- **Processing suddenly slows down near the end and the window shows "CPU 0%".** The disk may be struggling to keep up with writes (happens with nearly full SSDs and with HDDs on big files). Free up space or save results to another drive.
 - **An error when encoding on the graphics card.** Turn off "FFmpeg → Settings → Encode video on the graphics card"
   and update the graphics driver. Then "Check graphics card" again.
 - **The antivirus complains about scripts.** Menu items start the PowerShell scripts `ffmpeg-run.ps1` and
@@ -278,7 +291,7 @@ and empty submenus are not shown.
 - Get your old menu back: copy `shell.nss` and `imports` from `Nilesoft Shell/backup/before-preset-<date>`
   back into the Nilesoft Shell folder and restart Explorer.
 - Remove Nilesoft Shell completely: uninstall it in Settings → Apps (or in a terminal as
-  administrator: `shell.exe -unregister -restart`, then delete the folder).
+  administrator: `.\shell.exe -unregister -restart`, then delete the folder).
 - FFmpeg menu settings live in the registry: `HKEY_CURRENT_USER/Software/Nilesoft-FFmpeg-menu`
   (you can delete that key). The rename undo file: `%LOCALAPPDATA%/Nilesoft-tools-rename-undo.json`.
 

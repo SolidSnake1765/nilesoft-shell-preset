@@ -8,12 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+## [1.2.0] — 2027-01-02
+
 ### Added
+- Effect gallery with 50 photo and 54 video profiles including CRT, VHS, Cinema and Art. Adjust intensity, preview a PNG and compare with the original.
+- Animated gallery previews with clip selection, looping, adjustable size and synchronized comparison.
+- Panoramic video with interactive 360° and 180° framing, preview and MP4 or PNG export.
+- AV1 encoding to MP4, MKV and WebM with three quality profiles, sample export and automatic CPU fallback.
+- 16 audio effects for audio and video files with WAV previews and track selection for videos and MKA.
+- Smart montage with clip ordering, previews, 11 transitions and audio crossfades.
+- HDR to SDR conversion for PQ and HLG video with three tone mapping profiles and PNG previews.
 - Automatic scene detection with cut previews and export to separate MP4 clips.
-- 16 new photo and video profiles in Cinema and Art with gallery previews.
 - Split comparison for two images or videos with a draggable divider, PNG snapshots and MP4 export.
-- Effect gallery with thumbnails, split comparison, adjustable intensity and copy export.
-- Video effects with 38 profiles, PNG previews, intensity, curvature, aspect ratio and encoding quality controls.
 
 ### Fixed
 - Splitting checks all part names. Replacement validates the result and protects existing temporary files. Batch trim skips clips shorter than the start time.
@@ -88,6 +94,7 @@ First release.
 - A `dev/` folder for those who want to change the menu: file generators, the translation dictionary and a checker
   (comments in English; the hints in `paths.nss` are in the menu language).
 
-[Unreleased]: https://github.com/SolidSnake1765/nilesoft-shell-preset/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/SolidSnake1765/nilesoft-shell-preset/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/tag/v1.2.0
 [1.1.0]: https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/tag/v1.1.0
 [1.0.0]: https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/tag/v1.0.0
