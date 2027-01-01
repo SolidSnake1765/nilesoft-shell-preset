@@ -14,10 +14,12 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 src, pkg = sys.argv[1], sys.argv[2]
 here = os.path.dirname(os.path.abspath(__file__))
-py = [sys.executable, '-I']
+py = [sys.executable, '-I', '-B']
 
 
 BOM = bytes([0xEF, 0xBB, 0xBF])
@@ -27,12 +29,39 @@ def fix_text(path):
     """In the package the generators live in dev/, not in the author's own source folder."""
     raw = open(path, 'rb').read()
     bom = raw.startswith(b'\xef\xbb\xbf')
-    t = raw.decode('utf-8-sig').replace('dev/', 'dev/')
+    t = raw.decode('utf-8-sig').replace('сниппеты' + '/', 'dev/')
     open(path, 'wb').write((b'\xef\xbb\xbf' if bom else b'') + t.encode('utf-8'))
 
 
-for sub in ('config', 'setup', 'dev'):
-    shutil.rmtree(os.path.join(pkg, sub), ignore_errors=True)
+target = Path(pkg).resolve()
+target.mkdir(parents=True, exist_ok=True)
+if target == Path(src).resolve():
+    raise SystemExit('Source and package directories must differ')
+stage = tempfile.TemporaryDirectory(prefix='.build-', dir=target)
+pkg = stage.name
+
+
+def generate(script, *args):
+    subprocess.run(py + [os.path.join(here, script), *args], check=True)
+
+
+def normalized(path):
+    return Path(path).read_text(encoding='utf-8-sig')
+
+
+def compact(path):
+    return '\n'.join(line.strip() for line in normalized(path).splitlines()
+                     if line.strip() and not line.strip().startswith('//'))
+
+
+generate('build_ffmpeg_nss.py', Path(here)/'ffmpeg.nss.tmpl', Path(pkg)/'ffmpeg.nss')
+generate('build_tools_nss.py', Path(pkg)/'tools.nss', Path(pkg)/'selection')
+for file in ('ffmpeg.nss','tools.nss'):
+    if normalized(Path(pkg)/file).replace('сниппеты' + '/', 'dev/') != normalized(Path(src)/'imports'/file).replace('сниппеты' + '/', 'dev/'):
+        raise SystemExit('Regenerate ' + file)
+if compact(Path(pkg)/'selection') not in compact(Path(src)/'imports/file-manage.nss'):
+    raise SystemExit('Update selection block in file-manage.nss')
+generate('i18n/translate.py', '--check')
 
 ru = os.path.join(pkg, 'config', 'ru')
 en = os.path.join(pkg, 'config', 'en')
@@ -67,7 +96,10 @@ for name in names:
         subprocess.run(py + [os.path.join(here, 'i18n', 'translate.py'), dst, os.path.join(en, name)], check=True)
 
 os.makedirs(os.path.join(pkg, 'setup'))
-shutil.copy2(os.path.join(here, 'install.ps1'), os.path.join(pkg, 'setup'))
+installer = Path(here)/'install.ps1'
+if not installer.exists():
+    installer = Path(here).parent/'setup'/'install.ps1'
+shutil.copy2(installer, os.path.join(pkg, 'setup'))
 cmd = ('@echo off\r\n'
        'rem Installs the Nilesoft Shell context menu preset (asks for administrator rights)\r\n'
        'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup' + chr(92) + 'install.ps1"\r\n')
@@ -82,4 +114,29 @@ for name in ('build_ffmpeg_nss.py', 'ffmpeg.nss.tmpl', 'build_tools_nss.py', 'bu
 for name in ('spans.py', 'en.py', 'en_scripts.py', 'translate.py'):
     shutil.copy2(os.path.join(here, 'i18n', name), os.path.join(dev, 'i18n'))
 
-print('package built:', pkg)
+for folder in (ru, en):
+    generate('nss_check.py', folder)
+previous = Path(pkg)/'previous'
+previous.mkdir()
+moved, installed = [], []
+try:
+    for name in ('config','setup','dev','Install.cmd'):
+        if (target/name).exists():
+            (target/name).rename(previous/name)
+            moved.append(name)
+        (Path(pkg)/name).rename(target/name)
+        installed.append(name)
+except BaseException:
+    try:
+        for name in reversed(installed):
+            (target/name).rename(Path(pkg)/name)
+        for name in reversed(moved):
+            (previous/name).rename(target/name)
+    except BaseException:
+        recovery = target/('recover-' + Path(pkg).name)
+        previous.rename(recovery)
+        print('Recovery files:', recovery)
+        raise
+    raise
+stage.cleanup()
+print('package built:', target)

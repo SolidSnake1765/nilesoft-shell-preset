@@ -6,6 +6,15 @@ All notable changes to the preset. Newest versions first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/):
 `MAJOR.MINOR.PATCH` (minor = new features, patch = fixes).
 
+## [Unreleased]
+
+### Fixed
+- Splitting checks all part names. Replacement validates the result and protects existing temporary files. Batch trim skips clips shorter than the start time.
+- Size limits account for the selected audio tracks. HQ keeps AAC and converts other tracks. Multi-track audio conversion writes separate files.
+- Mixed-format slideshows, cancellation, damaged-file checks, subtitle names and retrying an incomplete rename undo.
+- Setup backs up partial configurations, restores files on copy errors and checks registration. Program discovery no longer runs every FFmpeg candidate.
+- Package builds validate generated menus, translations and all themes before replacing existing output.
+
 ## [1.1.0] - 2026-10-21
 
 ### Added

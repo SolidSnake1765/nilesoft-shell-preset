@@ -17,11 +17,37 @@ param(
     [Parameter(Mandatory = $true)][string]$FFmpeg,
     [Parameter(Mandatory = $true)][string]$Preset,
     [string]$Value = '',
+    [string]$TracksChoice = '',
     [switch]$NoPause,   # for tests: do not wait at the end
     [double]$TestCancelAfter = 0,   # for tests: act as if Esc was pressed after N seconds
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$Files
 )
 
+$runId = [guid]::NewGuid().ToString('N')
+$script:owned = @{}
+function New-Output([string]$dest) {
+    $dir = [IO.Path]::GetDirectoryName($dest)
+    $tmp = Join-Path $dir ('.nss-' + [guid]::NewGuid().ToString('N') + [IO.Path]::GetExtension($dest))
+    $script:owned[$tmp] = $dest
+    return $tmp
+}
+function Publish-Output([string]$tmp) {
+    $dest = $script:owned[$tmp]
+    [IO.File]::Move($tmp,$dest)
+    $script:owned.Remove($tmp)
+    $script:lastOutput = $dest
+}
+function Test-Output([string]$file, [string]$kind = '') {
+    if (-not [IO.File]::Exists($file) -or ([IO.FileInfo]$file).Length -eq 0) { return $false }
+    $options = @()
+    if ($kind) { $options = @('-select_streams',$kind) }
+    $packets = & $FFprobe -v error @options -read_intervals '%+#128' -show_entries packet=size -of csv=p=0 $file 2>$null
+    if ($kind -and !($packets | Where-Object { $_ -match '^[1-9]' })) {
+        $packets = & $FFprobe -v error @options -show_entries packet=size -of csv=p=0 $file 2>$null | Select-Object -First 1
+        return [bool]($packets -match '^[1-9]')
+    }
+    return ($LASTEXITCODE -eq 0 -and [bool]($packets | Where-Object { $_ -match '^[1-9]' }))
+}
 $RegKey = 'HKCU:\Software\Nilesoft-FFmpeg-menu'
 $cfg = Get-ItemProperty -Path $RegKey -ErrorAction SilentlyContinue
 $replaceMode = ($cfg.Mode -eq 'replace')
@@ -53,8 +79,9 @@ function Get-Duration([string]$path) {
 
 # Что внутри файла: кодек, формат пикселей и размер видео, кодек первой звуковой дорожки
 function Get-StreamInfo([string]$path) {
+    $mainIndex = Get-MainVideoIndex $path
     $info = @{ VCodec = ''; PixFmt = ''; W = 0; H = 0; ACodec = '' }
-    foreach ($l in (& $FFprobe -v error -select_streams v:0 -show_entries stream=codec_name,pix_fmt,width,height -of default=nw=1 $path 2>$null)) {
+    foreach ($l in (& $FFprobe -v error -select_streams "$mainIndex" -show_entries stream=codec_name,pix_fmt,width,height -of default=nw=1 $path 2>$null)) {
         $k, $val = "$l".Split('=', 2)
         switch ($k) { 'codec_name' { $info.VCodec = $val } 'pix_fmt' { $info.PixFmt = $val } 'width' { $info.W = [int]$val } 'height' { $info.H = [int]$val } }
     }
@@ -168,9 +195,13 @@ function Get-HqJob($j, [string]$src) {
         $v = $hqVideo[$kind]
         $notes += "видео: $($info.VCodec) -> $($hqName[$kind]), визуально без потерь"
     }
-    if ($info.ACodec -eq 'aac') { $a = @('-c:a', 'copy'); $notes += 'звук AAC копируется' }
-    elseif ($info.ACodec) { $a = @('-c:a', 'aac', '-b:a', '256k'); $notes += "звук: $($info.ACodec) -> AAC 256 кбит/с" }
-    else { $a = @() }
+    $a = @()
+    $idx = 0
+    foreach ($track in @(Get-Streams $src 'a')) {
+        if ($track.codec_name -eq 'aac') { $a += @("-c:a:$idx",'copy') }
+        else { $a += @("-c:a:$idx",'aac',"-b:a:$idx",'256k') }
+        $idx++
+    }
     $j.Args = @('-map', "0:$(Get-MainVideoIndex $src)", '-map', '0:a?') + $v + $a + @('-movflags', '+faststart')
     $j.Ext = 'mp4'
     $j.Note = $notes -join ' · '
@@ -217,6 +248,7 @@ function Get-SoundJobArgs([string]$ext, [string[]]$filter, [string]$Src = '', [s
             $tracks = @(Get-Streams $Src 'a')
             if ($tracks.Count -eq 0) { throw 'В видео нет звука — менять нечего' }
         }
+        if ($Src -and $tracks.Count -le 1 -and $script:pickedTracks.Count) { [void](Request-Tracks $Src $tracks '' '') }
         if ($tracks.Count -gt 1) {
             $keep = @(Request-Tracks $Src $tracks 'Изменятся только выбранные дорожки, остальные останутся как есть. Можно «1 3» или «2-4», Enter — все.' 'Какие дорожки менять (номера)')
             foreach ($k in $keep) { if ($k -gt $tracks.Count) { throw "Нет дорожки номер $k" } }
@@ -406,6 +438,7 @@ if ($Preset -like 'trim*') {
 # Pass1 — аргументы первого прохода (для сжатия до размера)
 function Get-Job([string]$src, [string]$srcExt) {
     $j = @{ InArgs = @(); Args = @(); Ext = ''; Suffix = ''; Replace = $true; Pass1 = $null; Note = ''; Custom = ''; OutLabel = '' }
+    if ($Preset -like 'trim*' -and $null -ne $trimStart -and $trimStart -ge (Get-Duration $src)) { throw 'Начало обрезки за пределами файла' }
     switch ($Preset) {
         'hq'       { $j = Get-HqJob $j $src }
         'lrotate' {
@@ -419,7 +452,7 @@ function Get-Job([string]$src, [string]$srcExt) {
             $j.Suffix = "($($rotateName[$Value]))"
         }
         'stab' {
-            $trf = "ffmpeg-vidstab-$PID.trf"   # относительный путь: рабочая папка — TEMP
+            $trf = "ffmpeg-vidstab-$runId.trf"   # относительный путь: рабочая папка — TEMP
             $j.Pass1 = @('-vf', "vidstabdetect=shakiness=6:accuracy=15:result=$trf", '-an', '-f', 'null')
             $j.Args = @('-vf', "vidstabtransform=input=${trf}:smoothing=30:optzoom=1:interpol=bicubic,unsharp=5:5:0.6:3:3:0.3") + (Get-VideoArgs 18) + (Get-KeepAudioArgs $src)
             $j.Ext = 'mp4'; $j.Suffix = '(стабилизировано)'
@@ -479,13 +512,13 @@ function Get-Job([string]$src, [string]$srcExt) {
             # Субтитры копируются во временный файл в TEMP: путь с «C:» в фильтре пришлось бы экранировать
             $sub = Find-SubSidecar $src
             if ($sub) {
-                $tmp = "ffmpeg-sub-$PID" + [IO.Path]::GetExtension($sub).ToLower()
+                $tmp = "ffmpeg-sub-$runId" + [IO.Path]::GetExtension($sub).ToLower()
                 Copy-Item -LiteralPath $sub -Destination (Join-Path $env:TEMP $tmp) -Force
                 $j.Note = "вшиваю «$([IO.Path]::GetFileName($sub))»"
             } else {
                 $text = Get-Streams $src 's' | Where-Object { $_.codec_name -in @('subrip', 'ass', 'ssa', 'mov_text', 'webvtt') } | Select-Object -First 1
                 if (-not $text) { throw 'Нет ни файла субтитров рядом, ни текстовых субтитров внутри видео' }
-                $tmp = "ffmpeg-sub-$PID.ass"
+                $tmp = "ffmpeg-sub-$runId.ass"
                 & $FFmpeg -hide_banner -v error -nostdin -y -i $src -map "0:$($text.index)" (Join-Path $env:TEMP $tmp)
                 $j.Note = "вшиваю встроенные субтитры: $(Format-Stream $text 1)"
             }
@@ -499,7 +532,7 @@ function Get-Job([string]$src, [string]$srcExt) {
         'spectrum'  { $j.Args = @('-lavfi', 'showspectrumpic=s=1600x900:legend=1', '-frames:v', '1', '-update', '1'); $j.Ext = 'png'; $j.Suffix = '(спектр)'; $j.Replace = $false }
         'musicvideo' {
             # Видео из музыки: обложка из файла (если есть) или волна звука
-            $cover = Join-Path $env:TEMP "ffmpeg-cover-$PID.png"
+            $cover = Join-Path $env:TEMP "ffmpeg-cover-$runId.png"
             Remove-Item -LiteralPath $cover -ErrorAction SilentlyContinue
             & $FFmpeg -hide_banner -v error -nostdin -y -i $src -an -map '0:v:0?' -frames:v 1 -update 1 $cover 2>$null
             if ((Test-Path -LiteralPath $cover) -and (Get-Item -LiteralPath $cover).Length -gt 0) {
@@ -529,7 +562,7 @@ function Get-Job([string]$src, [string]$srcExt) {
             if (Use-Gpu) {
                 $j.Args = Get-GpuArgs 'h264' -Kbps $kbps
             } else {
-                $log = Join-Path $env:TEMP "ffmpeg-2pass-$PID"
+                $log = Join-Path $env:TEMP "ffmpeg-2pass-$runId"
                 $base2 = @('-c:v', 'libx264', '-preset', 'medium', '-b:v', "${kbps}k", '-pix_fmt', 'yuv420p', '-passlogfile', $log)
                 $j.Pass1 = $base2 + @('-pass', '1', '-an', '-f', 'null')
                 $j.Args = $base2 + @('-pass', '2')
@@ -586,6 +619,7 @@ function Get-Job([string]$src, [string]$srcExt) {
             # MP3, WAV, FLAC и др. вмещают одну дорожку: если их несколько — каждая выбранная в свой файл (MKA вмещает все)
             $tracks = @(Get-Streams $src 'a')
             if ($tracks.Count -eq 0) { throw 'В файле нет звука' }
+            if ($tracks.Count -eq 1 -and $script:pickedTracks.Count) { [void](Request-Tracks $src $tracks '' '') }
             if ($Value -ne 'mka' -and $tracks.Count -gt 1) { $j.Custom = 'audiox'; $j.OutLabel = 'звуковые дорожки в отдельные файлы' }
             elseif ($Value -eq 'mka' -and $tracks.Count -gt 1) {
                 # MKA вмещает все дорожки: выбранные кладутся в один файл, первая — по умолчанию
@@ -601,6 +635,14 @@ function Get-Job([string]$src, [string]$srcExt) {
             else { $j.Args = @('-vn', '-map', '0:a') + $f[1] }
         }
         'audio'    {
+            $tracks = @(Get-Streams $src 'a')
+            if ($tracks.Count -eq 1 -and $script:pickedTracks.Count) { [void](Request-Tracks $src $tracks '' '') }
+            if ($tracks.Count -gt 1) {
+                $j.Custom = 'audiox'
+                $j.Replace = $false
+                $j.OutLabel = 'звуковые дорожки в отдельные файлы'
+                return $j
+            }
             $f = $audioFormats[$Value]; $j.Ext = $f[0]; if ($Value -eq 'mp3vbr') { $j.Suffix = '(VBR)' }
             # MP3, M4A и FLAC вмещают обложку — она переносится как есть, остальные форматы — только звук
             if (@('mp3', 'm4a', 'flac') -contains $f[0]) { $j.Args = @('-map', '0:a', '-map', '0:v?', '-c:v', 'copy', '-disposition:v', 'attached_pic') + $f[1] }
@@ -676,6 +718,7 @@ function Send-ToRecycleBin([string]$path) {
 
 function Finish([int]$ok, [int]$n, [string[]]$failed) {
     Write-Host ''
+    foreach ($tmp in @($script:owned.Keys)) { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue }
     if ($beepAtEnd -and -not $NoPause) { [Media.SystemSounds]::Asterisk.Play() }
     if ($revealAtEnd -and -not $NoPause -and -not $script:cancelled -and $script:lastOutput -and (Test-Path -LiteralPath $script:lastOutput)) {
         Start-Process explorer.exe -ArgumentList ('/select,"' + $script:lastOutput + '"')
@@ -683,17 +726,19 @@ function Finish([int]$ok, [int]$n, [string[]]$failed) {
     if ($script:cancelled) {
         Write-Host "Отменено. Успели обработать: $ok из $n" -ForegroundColor Yellow
         if (-not $NoPause) { Read-Host 'Нажми Enter, чтобы закрыть' }
-        return
+        exit 2
     }
     if ($failed.Count -eq 0) {
         Write-Host "Готово: $ok из $n" -ForegroundColor Green
-        if ($NoPause) { return }
+        if ($NoPause) { exit 0 }
         if ($alwaysWait) { Read-Host 'Нажми Enter, чтобы закрыть' } else { Start-Sleep -Seconds 3 }
     } else {
         Write-Host "Готово: $ok из $n. Не получилось: $($failed.Count)" -ForegroundColor Yellow
         foreach ($f in $failed) { Write-Host "  $f" }
         if (-not $NoPause) { Read-Host 'Нажми Enter, чтобы закрыть' }
+        exit 1
     }
+    exit 0
 }
 
 # Полоса прогресса: [████████░░░░]  58%  1:45 / 3:00  ·  2.4x  ·  осталось ~0:52
@@ -723,11 +768,6 @@ function Format-Size([double]$bytes) {
 }
 
 function Update-Resources($state, [double]$now) {
-    if (-not $state.Proc) {
-        # ffmpeg — дочерний процесс этого окна; ищем его один раз
-        $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$PID AND Name='ffmpeg.exe'" -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($child) { try { $state.Proc = [Diagnostics.Process]::GetProcessById([int]$child.ProcessId) } catch { } }
-    }
     if ($state.Proc) {
         try {
             $state.Proc.Refresh()
@@ -782,53 +822,62 @@ function Invoke-FFmpeg([string[]]$ffArgs, [double]$total) {
     # Ctrl+C не убивает окно, а приходит как клавиша; -nostdin — чтобы ffmpeg не забирал нажатия себе
     if (-not $plainOut) { [Console]::TreatControlCAsInput = $true }
     try {
-    & $FFmpeg -hide_banner -v error -nostats -nostdin -progress pipe:1 -stats_period 0.5 @ffArgs 2>&1 | ForEach-Object {
-        if ($_ -is [Management.Automation.ErrorRecord]) {
-            $msg = "$_".Trim()
-            if ($msg) {
-                $script:ffErrorCount++
-                if ($state.Shown) { Write-Host '' }
-                Write-Host "  $msg" -ForegroundColor Red
-                $state.Shown = $false
-                $state.Top = -1
-            }
-            return
+        $psi = New-Object Diagnostics.ProcessStartInfo
+        $psi.FileName = $FFmpeg
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+        $psi.CreateNoWindow = $true
+        $psi.WorkingDirectory = $env:TEMP
+        $quoted = foreach ($arg in $ffArgs) {
+            '"' + (($arg -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
         }
-        $line = "$_"
-        if ($line.StartsWith('out_time_us=')) {
-            $us = 0.0
-            if ([double]::TryParse($line.Substring(12), [Globalization.NumberStyles]::Float, $inv, [ref]$us) -and $us -ge 0) { $state.Cur = $us / 1000000 }
-        } elseif ($line.StartsWith('speed=')) {
-            # «2.41x» -> «2.4x», «1.85e+03x» -> «1850x»
-            $sv = 0.0
-            if ([double]::TryParse($line.Substring(6).Trim().TrimEnd('x'), [Globalization.NumberStyles]::Float, $inv, [ref]$sv)) {
-                $fmt = '0.0'
-                if ($sv -ge 10) { $fmt = '0' }
-                $state.Spd = $sv.ToString($fmt, $inv) + 'x'
-            }
-        } elseif ($line.StartsWith('progress=')) {
-            if ($script:cancelled) { return }
-            $wantCancel = Test-CancelKey
-            if ($TestCancelAfter -gt 0 -and $sw.Elapsed.TotalSeconds -ge $TestCancelAfter) { $wantCancel = $true }
-            if ($wantCancel) {
+        $psi.Arguments = '-hide_banner -v error -nostats -nostdin -progress pipe:1 -stats_period 0.5 ' + ($quoted -join ' ')
+        $proc = [Diagnostics.Process]::Start($psi)
+        $state.Proc = $proc
+        $errors = $proc.StandardError.ReadToEndAsync()
+        $pending = $proc.StandardOutput.ReadLineAsync()
+        while ($true) {
+            if ((Test-CancelKey) -or ($TestCancelAfter -gt 0 -and $sw.Elapsed.TotalSeconds -ge $TestCancelAfter)) {
                 $script:cancelled = $true
-                if (-not $state.Proc) { [void](Update-Resources $state $sw.Elapsed.TotalSeconds) }
-                if ($state.Proc) { try { $state.Proc.Kill() } catch { } }
-                if ($state.Shown) { Write-Host '' }
-                Write-Host '  Останавливаю…' -ForegroundColor Yellow
-                $state.Shown = $false
-                return
+                if (!$proc.HasExited) { $proc.Kill() }
+                break
             }
-            if ($line -eq 'progress=end' -and $total -gt 0) { $state.Cur = $total }
-            $now = $sw.Elapsed.TotalSeconds
-            $l1 = Get-ProgressText $state.Cur $total $state.Spd $now
-            $l2 = Update-Resources $state $now
-            Write-Block $l1 $l2 $state
-            $state.Shown = $true
+            if (!$pending.Wait(100)) { continue }
+            $line = $pending.Result
+            if ($null -eq $line) { break }
+            $pending = $proc.StandardOutput.ReadLineAsync()
+            if ($line.StartsWith('out_time_us=')) {
+                $us = 0.0
+                if ([double]::TryParse($line.Substring(12), [Globalization.NumberStyles]::Float, $inv, [ref]$us) -and $us -ge 0) { $state.Cur = $us / 1000000 }
+            } elseif ($line.StartsWith('speed=')) {
+                # «2.41x» -> «2.4x», «1.85e+03x» -> «1850x»
+                $sv = 0.0
+                if ([double]::TryParse($line.Substring(6).Trim().TrimEnd('x'), [Globalization.NumberStyles]::Float, $inv, [ref]$sv)) {
+                    $fmt = '0.0'
+                    if ($sv -ge 10) { $fmt = '0' }
+                    $state.Spd = $sv.ToString($fmt, $inv) + 'x'
+                }
+            } elseif ($line.StartsWith('progress=')) {
+                if ($line -eq 'progress=end' -and $total -gt 0) { $state.Cur = $total }
+                $now = $sw.Elapsed.TotalSeconds
+                $l1 = Get-ProgressText $state.Cur $total $state.Spd $now
+                try { $l2 = Update-Resources $state $now } catch { $l2 = "" }
+                Write-Block $l1 $l2 $state
+                $state.Shown = $true
+            }
         }
-    }
-    $code = $LASTEXITCODE
+        $proc.WaitForExit()
+        $code = $proc.ExitCode
+        foreach ($msg in ($errors.Result -split "\r?\n")) {
+            if ($msg) { $script:ffErrorCount++; Write-Host $msg -ForegroundColor Red }
+        }
     } finally {
+        if ($state.Proc) {
+            if (!$state.Proc.HasExited) { $state.Proc.Kill(); $state.Proc.WaitForExit() }
+            $state.Proc.Dispose()
+        }
         if (-not $plainOut) { [Console]::TreatControlCAsInput = $false }
     }
     if ($state.Shown) { Write-Host '' }
@@ -1013,6 +1062,7 @@ function ConvertTo-TrackList([string]$text, [int]$max) {
     foreach ($part in ($text -split '[ ,;]+')) {
         if (-not $part) { continue }
         if ($part -match '^([0-9]+)-([0-9]+)$') {
+            if ([double]$matches[1] -gt $max -or [double]$matches[2] -gt $max) { return @() }
             $a = [int]$matches[1]; $b = [int]$matches[2]
             if ($a -gt $b) { $a, $b = $b, $a }
             for ($i = $a; $i -le $b; $i++) { if (-not $list.Contains($i)) { $list.Add($i) } }
@@ -1036,6 +1086,14 @@ function Read-TrackList([string]$label, [int]$max, [switch]$AllowEmpty) {
 
 # Какие звуковые дорожки взять: список с названиями, ответ один на все выбранные файлы. Пустой ответ — все дорожки
 function Request-Tracks([string]$src, $tracks, [string]$hint, [string]$label) {
+    if ($TracksChoice -and $null -eq $script:pickedTracks) {
+        if ($TracksChoice -eq 'all') { $script:pickedTracks = @() }
+        else {
+            $script:pickedTracks = @(ConvertTo-TrackList $TracksChoice $tracks.Count)
+            if (!$script:pickedTracks.Count) { throw 'Неверный выбор дорожек' }
+        }
+    }
+    if ($null -eq $script:pickedTracks -and $tracks.Count -le 1) { return 1 }
     if ($null -eq $script:pickedTracks) {
         Write-Host ''
         Write-Host "Звуковые дорожки в «$([IO.Path]::GetFileName($src))»:" -ForegroundColor White
@@ -1045,6 +1103,7 @@ function Request-Tracks([string]$src, $tracks, [string]$hint, [string]$label) {
     }
     $keep = @($script:pickedTracks)
     if (-not $keep.Count) { $keep = @(1..$tracks.Count) }
+    foreach ($k in $keep) { if ($k -gt $tracks.Count) { throw "Нет дорожки номер $k" } }
     return $keep
 }
 
@@ -1065,20 +1124,20 @@ function Invoke-AudioExtract([string]$src) {
         $label = $name
         if (-not $label) { $label = "дорожка $k" }
         foreach ($c in [IO.Path]::GetInvalidFileNameChars()) { $label = $label.Replace([string]$c, '_') }
-        $out = Get-FreePath $dir "$base ($label)" $f[0]
-        Write-Host "  $(Format-Stream $s $k)  ->  $([IO.Path]::GetFileName($out))"
+        $out = New-Output (Get-FreePath $dir "$base ($label)" $f[0])
+        Write-Host "  $(Format-Stream $s $k)  ->  $([IO.Path]::GetFileName($script:owned[$out]))"
         $a = @('-n', '-i', $src, '-vn', '-map', "0:a:$($k - 1)") + $f[1]
         if ($name) { $a += @('-metadata', "title=$name") }
         $code = Invoke-FFmpeg ($a + @($out)) $dur
-        if ($script:cancelled -or $code -ne 0) {
+        if ($script:cancelled -or $code -ne 0 -or !(Test-Output $out 'a:0')) {
             if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue }
             if ($script:cancelled) { return 1 }
             continue
         }
-        $script:lastOutput = $out
+        Publish-Output $out
         $made++
     }
-    if ($made -eq 0) { return 1 }
+    if ($made -ne $keep.Count) { Write-Warning "Извлечено дорожек $made из $($keep.Count)"; return 1 }
     return 0
 }
 
@@ -1104,16 +1163,16 @@ function Invoke-SubsExtract([string]$src) {
         }
         if (-not $ext) { Write-Host "  $(Format-Stream $s $k) — такой формат не извлекается, пропускаю" -ForegroundColor Yellow; continue }
         $tag = "$($s.tags.language)"
-        if (-not $tag -or $tag -eq 'und') { $tag = "$k" }
-        $out = Get-FreePath $dir "$base.$tag" $ext
+        if ($tag -notmatch '^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{1,8})*$' -or $tag -eq 'und') { $tag = "$k" }
+        $out = New-Output (Get-FreePath $dir "$base.$tag" $ext)
         & $FFmpeg -hide_banner -v error -nostdin -n -i $src -map "0:$($s.index)" @c $out
         if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $out)) {
-            Write-Host "  $(Format-Stream $s $k)  ->  $([IO.Path]::GetFileName($out))"
-            $script:lastOutput = $out
+            Write-Host "  $(Format-Stream $s $k)  ->  $([IO.Path]::GetFileName($script:owned[$out]))"
+            Publish-Output $out
             $made++
         }
     }
-    if ($made -eq 0) { return 1 }
+    if ($made -ne @($subs).Count) { Write-Warning "Извлечено субтитров $made из $(@($subs).Count)"; return 1 }
     return 0
 }
 
@@ -1122,21 +1181,27 @@ function Invoke-Split([string]$src) {
     $dir = Get-OutDir ([IO.Path]::GetDirectoryName($src))
     $base = [IO.Path]::GetFileNameWithoutExtension($src)
     $ext = [IO.Path]::GetExtension($src).TrimStart('.').ToLower()
-    $prefix = "$base (часть"
-    $k = 2
-    while (Test-Path -LiteralPath (Join-Path $dir "$prefix 01).$ext")) { $prefix = "$base ($k) (часть"; $k++ }
-    $pattern = Join-Path $dir "$prefix %02d).$ext"
-    $before = @(Get-ChildItem -LiteralPath $dir -File | ForEach-Object FullName)
-    $code = Invoke-FFmpeg (@('-n', '-i', $src, '-map', '0', '-c', 'copy') + @(Get-TrackNameArgs $src) + @('-f', 'segment', '-segment_time', (Format-Num ($splitMin * 60)), '-reset_timestamps', '1', '-segment_start_number', '1', $pattern)) (Get-Duration $src)
-    $new = @(Get-ChildItem -LiteralPath $dir -File | Where-Object { $before -notcontains $_.FullName -and $_.Name.StartsWith($prefix) } | Sort-Object Name)
-    if ($script:cancelled -or $code -ne 0) {
-        Start-Sleep -Milliseconds 300
-        $new | Remove-Item -ErrorAction SilentlyContinue
-        return 1
+    $work = Join-Path $dir ([guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($work)
+    try {
+        $pattern = Join-Path ($work.Replace('%','%%')) "part-%02d.$ext"
+        $code = Invoke-FFmpeg (@('-n','-i',$src,'-map','0','-c','copy') + @(Get-TrackNameArgs $src) + @('-f','segment','-segment_time',(Format-Num ($splitMin * 60)),'-reset_timestamps','1','-segment_start_number','1',$pattern)) (Get-Duration $src)
+        $parts = @(Get-ChildItem -LiteralPath $work -File | Sort-Object Name)
+        if ($code -ne 0 -or $script:cancelled -or !$parts.Count) { return 1 }
+        $k = 1
+        do {
+            $prefix = $base
+            if ($k -gt 1) { $prefix += " ($k)" }
+            $targets = @($parts | ForEach-Object { Join-Path $dir "$prefix (часть $($_.BaseName.Substring(5))).$ext" })
+            $k++
+        } while ($targets | Where-Object { Test-Path -LiteralPath $_ })
+        for ($i=0; $i -lt $parts.Count; $i++) { [IO.File]::Move($parts[$i].FullName,$targets[$i]) }
+        $script:lastOutput = $targets[0]
+        Write-Host "  Получилось частей: $($parts.Count)" -ForegroundColor Green
+        return 0
+    } finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
-    Write-Host "  Получилось частей: $($new.Count)" -ForegroundColor Green
-    if ($new.Count) { $script:lastOutput = $new[0].FullName }
-    return 0
 }
 
 # Кадры каждые N секунд — в отдельную папку
@@ -1146,14 +1211,19 @@ function Invoke-Frames([string]$src) {
     $folder = Join-Path $dir "$base (кадры)"
     $k = 2
     while (Test-Path -LiteralPath $folder) { $folder = Join-Path $dir "$base (кадры $k)"; $k++ }
-    New-Item -ItemType Directory -Path $folder | Out-Null
-    $code = Invoke-FFmpeg @('-n', '-i', $src, '-vf', "fps=1/$(Format-Num $framesSec)", '-q:v', '2', (Join-Path $folder 'кадр %04d.jpg')) (Get-Duration $src)
+    $destination = $folder
+    $folder = Join-Path $dir ([guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $folder -ErrorAction Stop | Out-Null
+    $code = Invoke-FFmpeg @('-n', '-i', $src, '-map', "0:$(Get-MainVideoIndex $src)", '-vf', "fps=1/$(Format-Num $framesSec)", '-q:v', '2', (Join-Path ($folder.Replace('%','%%')) 'кадр %04d.jpg')) (Get-Duration $src)
     if ($script:cancelled -or $code -ne 0) {
         Start-Sleep -Milliseconds 300
         Remove-Item -LiteralPath $folder -Recurse -ErrorAction SilentlyContinue
         return 1
     }
     $count = @(Get-ChildItem -LiteralPath $folder -File).Count
+    if (!$count) { [IO.Directory]::Delete($folder); return 1 }
+    [IO.Directory]::Move($folder,$destination)
+    $folder = $destination
     Write-Host "  Сохранено кадров: $count  ->  папка «$([IO.Path]::GetFileName($folder))»" -ForegroundColor Green
     $script:lastOutput = $folder
     return 0
@@ -1162,7 +1232,7 @@ function Invoke-Frames([string]$src) {
 # Проверка файла: полное декодирование, все ошибки печатаются
 function Invoke-Check([string]$src) {
     $script:ffErrorCount = 0
-    $code = Invoke-FFmpeg @('-i', $src, '-map', '0:v?', '-map', '0:a?', '-f', 'null', '-') (Get-Duration $src)
+    $code = Invoke-FFmpeg @('-i', $src, '-map', '0:v?', '-map', '0:a?', '-f', 'null', '-') (Get-OutputDuration $src)
     if ($script:cancelled) { return 1 }
     if ($code -eq 0 -and $script:ffErrorCount -eq 0) { Write-Host '  Ошибок не найдено — файл целый' -ForegroundColor Green; return 0 }
     Write-Host "  Найдено ошибок: $($script:ffErrorCount) — файл повреждён (местами может не воспроизводиться)" -ForegroundColor Red
@@ -1211,7 +1281,7 @@ if ($Preset -eq 'fit') {
 
 # Частота кадров исходника: «60000/1001» -> 59.94
 function Get-Fps([string]$path) {
-    $r = "$(& $FFprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 $path 2>$null)".Trim()
+    $r = "$(& $FFprobe -v error -select_streams (Get-MainVideoIndex $path) -show_entries stream=avg_frame_rate -of csv=p=0 $path 2>$null)".Trim()
     $a, $b = $r.Split('/')
     $x = 0.0; $y = 1.0
     if ([double]::TryParse($a, [Globalization.NumberStyles]::Float, $inv, [ref]$x) -and $b -and [double]::TryParse($b, [Globalization.NumberStyles]::Float, $inv, [ref]$y) -and $x -gt 0 -and $y -gt 0) { return $x / $y }
@@ -1244,11 +1314,11 @@ function Get-FitPlan([int]$w, [int]$h, [double]$fps, [double]$vKbps, [string]$mo
 function Format-MB([double]$bytes) { return ($bytes / 1000000).ToString('0.0', $inv) + ' МБ' }
 
 function Remove-PassLogs {
-    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-2pass-$PID*") -ErrorAction SilentlyContinue
-    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-x265-$PID*") -ErrorAction SilentlyContinue
-    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-vidstab-$PID*") -ErrorAction SilentlyContinue
-    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-sub-$PID*") -ErrorAction SilentlyContinue
-    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-cover-$PID*") -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-2pass-$runId*") -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-x265-$runId*") -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-vidstab-$runId*") -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-sub-$runId*") -ErrorAction SilentlyContinue
+    Remove-Item -Path (Join-Path $env:TEMP "ffmpeg-cover-$runId*") -ErrorAction SilentlyContinue
 }
 
 # Возвращает 0 — успех, 'skip' — файл уже меньше лимита, иначе код ошибки
@@ -1257,17 +1327,22 @@ function Invoke-Fit([string]$src, [string]$out) {
     $dur = Get-Duration $src
     $info = Get-StreamInfo $src
     $srcSize = (Get-Item -LiteralPath $src).Length
-    if ($srcSize -le $limit -and $src.ToLower().EndsWith('.mp4') -and $info.VCodec -eq 'h264') {
+    if (!$script:pickedTracks.Count -and !$TracksChoice -and $srcSize -le $limit -and $src.ToLower().EndsWith('.mp4') -and $info.VCodec -eq 'h264') {
         Write-Host "  Файл уже весит $(Format-MB $srcSize) — это меньше лимита, сжимать не нужно" -ForegroundColor Green
         return 'skip'
     }
     $fps = Get-Fps $src
     $totalKbps = $limit * 0.97 * 8 / 1000 / $dur
+    $tracks = @(Get-Streams $src 'a')
+    $keep = @()
+    if ($tracks.Count) { $keep = @(Request-Tracks $src $tracks 'Enter — все дорожки' 'Какие оставить (номера)') }
+    elseif ($script:pickedTracks.Count) { throw 'В файле нет звука' }
     $aKbps = 0
-    if ($info.ACodec) {
+    if ($tracks.Count) {
         if ($totalKbps -ge 4000) { $aKbps = 192 } elseif ($totalKbps -ge 1500) { $aKbps = 160 } elseif ($totalKbps -ge 600) { $aKbps = 128 } elseif ($totalKbps -ge 300) { $aKbps = 96 } else { $aKbps = 64 }
     }
-    $vKbps = [math]::Floor($totalKbps - $aKbps)
+    if ($keep.Count -gt 1) { $aKbps = [math]::Max(48, [int]($aKbps / $keep.Count)) }
+    $vKbps = [math]::Floor($totalKbps - $aKbps * $keep.Count)
     if ($vKbps -lt 40) {
         Write-Host "  Видео слишком длинное ($(Format-Time ([math]::Floor($dur)))): даже в минимальном качестве не влезет в $(Format-Num $fitMB) МБ. Сначала обрежь его." -ForegroundColor Red
         return 1
@@ -1277,6 +1352,7 @@ function Invoke-Fit([string]$src, [string]$out) {
     if ($fitGpu) { $need *= 1.2 }   # кодировщик видеокарты чуть менее экономен, чем x264/x265 в 2 прохода
     $plan = Get-FitPlan $info.W $info.H $fps $vKbps $fitMode $need
 
+    $plan.Short = [math]::Max(2, [int]$plan.Short - ($plan.Short % 2))
     $vf = "scale=-2:$($plan.Short)"
     if ($info.W -lt $info.H) { $vf = "scale=$($plan.Short):-2" }
     if ($plan.Fps -lt $fps - 0.5) { $vf += ",fps=$(Format-Num $plan.Fps)" }
@@ -1284,14 +1360,16 @@ function Invoke-Fit([string]$src, [string]$out) {
     if ($fitCodec -eq 'h265') { $codecName = 'H.265' }
     $how = '2 прохода, процессор'
     if ($fitGpu) { $how = 'видеокарта' }
-    Write-Host ("  Длина {0} · лимит {1} МБ  ->  {2}p {3} fps · видео {4} кбит/с · звук {5} кбит/с · {6} ({7})" -f (Format-Time ([math]::Floor($dur))), (Format-Num $fitMB), $plan.Short, [math]::Round($plan.Fps), $vKbps, $aKbps, $codecName, $how) -ForegroundColor DarkGray
+    Write-Host ("  Длина {0} · лимит {1} МБ  ->  {2}p {3} fps · видео {4} кбит/с · звук {5} кбит/с · {6} ({7})" -f (Format-Time ([math]::Floor($dur))), (Format-Num $fitMB), $plan.Short, [math]::Round($plan.Fps), $vKbps, ($aKbps * $keep.Count), $codecName, $how) -ForegroundColor DarkGray
     if ($plan.Bpp -lt $need / 2) { Write-Host '  Видео длинное для такого лимита — качество будет низким. Если важна картинка, лучше обрезать.' -ForegroundColor Yellow }
 
     $preset = 'medium'
     if ($fitMB -le 50) { $preset = 'slow' }   # мелкие лимиты — короткие ролики, можно потратить время на качество
     $audio = @('-an')
     if ($aKbps -gt 0) { $audio = @('-c:a', 'aac', '-b:a', "${aKbps}k", '-ac', '2') }
-    $common = @('-map', "0:$(Get-MainVideoIndex $src)", '-map', '0:a:0?', '-sn', '-dn', '-vf', $vf)
+    $common = @('-map', "0:$(Get-MainVideoIndex $src)", '-sn', '-dn', '-vf', $vf)
+    foreach ($k in $keep) { $audio += @('-map',"0:a:$($k-1)") }
+    if ($keep.Count) { $audio += @(Get-TrackNameArgs $src $keep) }
 
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $passes = @()
@@ -1300,12 +1378,12 @@ function Invoke-Fit([string]$src, [string]$out) {
             $passes += , @(@('-y', '-i', $src) + $common + $v + $audio + @('-movflags', '+faststart', $out))
         } elseif ($fitCodec -eq 'h265') {
             # x265 пишет статистику по относительному пути (в пути с «C:» двоеточие ломает параметры)
-            $stats = "ffmpeg-x265-$PID.log"
+            $stats = "ffmpeg-x265-$runId.log"
             $v = @('-c:v', 'libx265', '-preset', $preset, '-b:v', "${vKbps}k", '-tag:v', 'hvc1', '-pix_fmt', 'yuv420p')
             $passes += , @(@('-y', '-i', $src) + $common + $v + @('-x265-params', "pass=1:stats=${stats}:log-level=error", '-an', '-f', 'null', '-'))
             $passes += , @(@('-y', '-i', $src) + $common + $v + @('-x265-params', "pass=2:stats=${stats}:log-level=error") + $audio + @('-movflags', '+faststart', $out))
         } else {
-            $log = Join-Path $env:TEMP "ffmpeg-2pass-$PID"
+            $log = Join-Path $env:TEMP "ffmpeg-2pass-$runId"
             $v = @('-c:v', 'libx264', '-preset', $preset, '-b:v', "${vKbps}k", '-pix_fmt', 'yuv420p', '-passlogfile', $log)
             $passes += , @(@('-y', '-i', $src) + $common + $v + @('-pass', '1', '-an', '-f', 'null', '-'))
             $passes += , @(@('-y', '-i', $src) + $common + $v + @('-pass', '2') + $audio + @('-movflags', '+faststart', $out))
@@ -1335,6 +1413,7 @@ function Invoke-Fit([string]$src, [string]$out) {
             return 0
         }
         # Не влезло (бывает на очень «тяжёлых» сценах) — снижаем битрейт пропорционально и пробуем снова
+        if ($attempt -eq 3) { break }
         $newKbps = [math]::Floor($vKbps * ($limit * 0.95 / $size))
         $why = 'больше лимита'
         if ($size -le $limit) { $why = 'впритык к лимиту, а нужен небольшой запас' }
@@ -1385,17 +1464,17 @@ if ($Preset -eq 'addaudio') {
         $audioMap = @('-filter_complex', '[1:a]volume=0.35[m];[0:a][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]', '-map', '[a]')
     }
     $vdir = [IO.Path]::GetDirectoryName($vid)
-    $out = Get-FreePath (Get-OutDir $vdir) "$([IO.Path]::GetFileNameWithoutExtension($vid)) $suffix" $ext
+    $out = New-Output (Get-FreePath (Get-OutDir $vdir) "$([IO.Path]::GetFileNameWithoutExtension($vid)) $suffix" $ext)
     Write-Host ''
-    Write-Host "$([IO.Path]::GetFileName($vid)) + $([IO.Path]::GetFileName($aud))  ->  $([IO.Path]::GetFileName($out))" -ForegroundColor White
+    Write-Host "$([IO.Path]::GetFileName($vid)) + $([IO.Path]::GetFileName($aud))  ->  $([IO.Path]::GetFileName($script:owned[$out]))" -ForegroundColor White
     if ($Value -eq 'mix' -and -not $info.ACodec) { Write-Host '  В видео нет своего звука — просто ставлю музыку' -ForegroundColor DarkGray }
-    $code = Invoke-FFmpeg (@('-n', '-i', $vid, '-stream_loop', '-1', '-i', $aud, '-map', '0:v:0') + $audioMap + @('-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', (Format-Num $dur), '-movflags', '+faststart', $out)) $dur
+    $code = Invoke-FFmpeg (@('-n', '-i', $vid, '-stream_loop', '-1', '-i', $aud, '-map', "0:$(Get-MainVideoIndex $vid)") + $audioMap + @('-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', (Format-Num $dur), '-movflags', '+faststart', $out)) $dur
     if ($script:cancelled -or $code -ne 0 -or -not (Test-Path -LiteralPath $out)) {
         Start-Sleep -Milliseconds 300
         Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
         if (-not $script:cancelled) { Write-Host 'Ошибка — исходники не тронуты' -ForegroundColor Red }
         Finish 0 1 @($vid)
-    } else { $script:lastOutput = $out; Finish 1 1 @() }
+    } else { Publish-Output $out; Finish 1 1 @() }
     return
 }
 
@@ -1423,9 +1502,9 @@ if ($Preset -eq 'collage') {
     if ($allJpg) { $graph += ',format=yuvj444p' }
     $first = $sorted[0]
     $label = $(if ($Value -eq 'v') { 'коллаж в столбик' } else { 'коллаж в ряд' })
-    $out = Get-FreePath (Get-OutDir ([IO.Path]::GetDirectoryName($first))) "$([IO.Path]::GetFileNameWithoutExtension($first)) ($label)" $ext
+    $out = New-Output (Get-FreePath (Get-OutDir ([IO.Path]::GetDirectoryName($first))) "$([IO.Path]::GetFileNameWithoutExtension($first)) ($label)" $ext)
     Write-Host ''
-    Write-Host "Коллаж из $($sorted.Count) картинок  ->  $([IO.Path]::GetFileName($out))" -ForegroundColor White
+    Write-Host "Коллаж из $($sorted.Count) картинок  ->  $([IO.Path]::GetFileName($script:owned[$out]))" -ForegroundColor White
     $a = @('-hide_banner', '-v', 'error', '-nostdin', '-n') + $inputs + @('-filter_complex', $graph, '-frames:v', '1', '-update', '1')
     if ($allJpg) { $a += @('-q:v', '2') }
     & $FFmpeg @a $out
@@ -1433,7 +1512,7 @@ if ($Preset -eq 'collage') {
         Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
         Write-Host 'Ошибка — исходники не тронуты' -ForegroundColor Red
         Finish 0 1 @($first)
-    } else { $script:lastOutput = $out; Finish 1 1 @() }
+    } else { Publish-Output $out; Finish 1 1 @() }
     return
 }
 
@@ -1441,28 +1520,32 @@ if ($Preset -eq 'slideshow') {
     $sec = Get-NumberSetting 'Сколько секунд показывать каждую картинку (например 3)' 0.1 3600
     $sorted = @($Files | Sort-Object)
     $first = $sorted[0]
-    $out = Get-FreePath (Get-OutDir ([IO.Path]::GetDirectoryName($first))) "$([IO.Path]::GetFileNameWithoutExtension($first)) (слайд-шоу)" 'mp4'
-    $list = Join-Path $env:TEMP "ffmpeg-slides-$PID.txt"
-    $bs = [string][char]92
-    $lines = @()
-    foreach ($f in $sorted) {
-        $lines += "file '" + ($f.Replace($bs, '/').Replace("'", "'" + $bs + "''")) + "'"
-        $lines += "duration $(Format-Num $sec)"
-    }
-    # последнюю картинку concat требует повторить, иначе её длительность не учтётся
-    $lines += "file '" + ($sorted[-1].Replace($bs, '/').Replace("'", "'" + $bs + "''")) + "'"
-    [IO.File]::WriteAllLines($list, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
-    Write-Host ''
-    Write-Host "Слайд-шоу из $($sorted.Count) картинок по $(Format-Num $sec) с  ->  $([IO.Path]::GetFileName($out))" -ForegroundColor White
-    $vf = 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,fps=30,format=yuv420p'
-    $code = Invoke-FFmpeg (@('-n', '-f', 'concat', '-safe', '0', '-i', $list, '-vf', $vf) + (Get-VideoArgs 20) + @('-movflags', '+faststart', $out)) ($sorted.Count * $sec)
-    Remove-Item -LiteralPath $list -ErrorAction SilentlyContinue
+    $out = New-Output (Get-FreePath (Get-OutDir ([IO.Path]::GetDirectoryName($first))) "$([IO.Path]::GetFileNameWithoutExtension($first)) (слайд-шоу)" 'mp4')
+    $work = Join-Path $env:TEMP ([guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($work)
+    $code = 1
+    try {
+        $vf = 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=rgb24'
+        $count = 0
+        foreach ($photo in $sorted) {
+            $count++
+            $slide = Join-Path $work ('{0:D6}.png' -f $count)
+            $code = Invoke-FFmpeg @('-n','-i',$photo,'-vf',$vf,'-frames:v','1','-update','1',$slide) 0
+            if ($code -ne 0 -or $script:cancelled -or ![IO.File]::Exists($slide)) { $code=1; break }
+        }
+        if ($code -eq 0) {
+            $duration = $sorted.Count * $sec
+            $fps = '100000/' + [long][math]::Round($sec * 100000)
+            $code = Invoke-FFmpeg (@('-n','-framerate',$fps,'-i',(Join-Path $work '%06d.png'),'-vf','fps=30,format=yuv420p','-t',(Format-Num $duration)) + (Get-VideoArgs 20) + @('-movflags','+faststart',$out)) $duration
+            if ($code -eq 0 -and !$script:cancelled -and [math]::Abs((Get-Duration $out) - $duration) -gt 0.05) { $code=1 }
+        }
+    } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
     if ($script:cancelled -or $code -ne 0 -or -not (Test-Path -LiteralPath $out)) {
         Start-Sleep -Milliseconds 300
         Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
         if (-not $script:cancelled) { Write-Host 'Ошибка — исходники не тронуты' -ForegroundColor Red }
         Finish 0 1 @($first)
-    } else { $script:lastOutput = $out; Finish 1 1 @() }
+    } else { Publish-Output $out; Finish 1 1 @() }
     return
 }
 
@@ -1471,14 +1554,14 @@ if ($Preset -eq 'concat') {
     $sorted = @($Files | Sort-Object)
     $first = $sorted[0]
     $ext = [IO.Path]::GetExtension($first).TrimStart('.').ToLower()
-    $out = Get-FreePath (Get-OutDir ([IO.Path]::GetDirectoryName($first))) "$([IO.Path]::GetFileNameWithoutExtension($first)) (склеено)" $ext
-    $list = Join-Path $env:TEMP "ffmpeg-concat-$PID.txt"
+    $out = New-Output (Get-FreePath (Get-OutDir ([IO.Path]::GetDirectoryName($first))) "$([IO.Path]::GetFileNameWithoutExtension($first)) (склеено)" $ext)
+    $list = Join-Path $env:TEMP "ffmpeg-concat-$runId.txt"
     $bs = [string][char]92
     # В списке ffmpeg путь в одинарных кавычках; апостроф внутри пишется как '\''
     $lines = $sorted | ForEach-Object { "file '" + ($_.Replace($bs, '/').Replace("'", "'" + $bs + "''")) + "'" }
     [IO.File]::WriteAllLines($list, [string[]]$lines, (New-Object Text.UTF8Encoding $false))
     Write-Host ''
-    Write-Host "Склеиваю $($sorted.Count) файлов  ->  $([IO.Path]::GetFileName($out))" -ForegroundColor White
+    Write-Host "Склеиваю $($sorted.Count) файлов  ->  $([IO.Path]::GetFileName($script:owned[$out]))" -ForegroundColor White
     $sorted | ForEach-Object { Write-Host "  $([IO.Path]::GetFileName($_))" }
     $total = 0.0
     foreach ($f in $sorted) { try { $total += Get-Duration $f } catch { } }
@@ -1494,7 +1577,7 @@ if ($Preset -eq 'concat') {
         Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
         Write-Host 'Ошибка: видимо, у файлов разные параметры (кодек, разрешение, частота). Их надо сначала привести к одному формату.' -ForegroundColor Red
         Finish 0 1 @($first)
-    } else { $script:lastOutput = $out; Finish 1 1 @() }
+    } else { Publish-Output $out; Finish 1 1 @() }
     return
 }
 
@@ -1507,103 +1590,115 @@ foreach ($src in $Files) {
     $dir = [IO.Path]::GetDirectoryName($src)
     $base = [IO.Path]::GetFileNameWithoutExtension($src)
     $srcExt = [IO.Path]::GetExtension($src).TrimStart('.').ToLower()
-    try { $job = Get-Job $src $srcExt }
-    catch {
-        Write-Host ''
-        Write-Host "[$i/$n] $base.$srcExt — $($_.Exception.Message)" -ForegroundColor Red
-        $failed += $src
-        continue
-    }
-    $ext = $job.Ext
-    if (-not $ext) { $ext = $srcExt }
+    $out = $null
+    try {
+        $job = Get-Job $src $srcExt
+        $ext = $job.Ext
+        if (-not $ext) { $ext = $srcExt }
 
-    $replace = $replaceMode -and $job.Replace
-    if ($replace) {
-        $final = Join-Path $dir "$base.$ext"
-        if ((Test-Path -LiteralPath $final) -and ($final -ne $src)) {
-            Write-Host ''
-            Write-Host "[$i/$n] $base.$srcExt — пропущено: рядом уже есть $base.$ext" -ForegroundColor Yellow
-            $failed += $src
-            continue
-        }
-        $out = Join-Path $dir "$base.ffmpeg-tmp.$ext"
-        Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
-    } else {
-        $name = $base
-        if ($job.Suffix) { $name = "$base $($job.Suffix)" }
-        $out = Get-FreePath (Get-OutDir $dir) $name $ext
-        $final = $out
-    }
-
-    Write-Host ''
-    $label = [IO.Path]::GetFileName($final)
-    if ($job.OutLabel) { $label = $job.OutLabel }
-    Write-Host "[$i/$n] $base.$srcExt  ->  $label" -ForegroundColor White
-    if ($job.Note) { Write-Host "  $($job.Note)" -ForegroundColor DarkGray }
-    $code = 0
-    if (-not $job.Custom -and $videoExt -contains $srcExt) { $job = Add-EvenSize (Add-StreamMaps $job $src) }
-    if ($job.Custom) {
-        switch ($job.Custom) {
-            'fit'    { $r = Invoke-Fit $src $out }
-            'subsx'  { $r = Invoke-SubsExtract $src }
-            'audiox' { $r = Invoke-AudioExtract $src }
-            'split'  { $r = Invoke-Split $src }
-            'frames' { $r = Invoke-Frames $src }
-            'check'  { $r = Invoke-Check $src }
-        }
-        if ("$r" -eq 'skip') { $ok++; continue }
-        if ($job.Custom -ne 'fit') {
-            # эти операции сами создают (и при отмене убирают) свои файлы
-            if ($script:cancelled) {
-                Write-Host 'Отменено, недоделанные файлы удалены, исходник не тронут.' -ForegroundColor Yellow
-                break
+        $replace = $replaceMode -and $job.Replace
+        if ($replace) {
+            $final = Join-Path $dir "$base.$ext"
+            if ((Test-Path -LiteralPath $final) -and ($final -ne $src)) {
+                Write-Host ''
+                Write-Host "[$i/$n] $base.$srcExt — пропущено: рядом уже есть $base.$ext" -ForegroundColor Yellow
+                $failed += $src
+                continue
             }
-            if ("$r" -eq '0') { $ok++ } else { $failed += $src }
-            continue
+        } else {
+            $name = $base
+            if ($job.Suffix) { $name = "$base $($job.Suffix)" }
+            $final = Get-FreePath (Get-OutDir $dir) $name $ext
         }
-        $code = [int]$r
-    } elseif ($noProgress -contains $Preset) {
-        & $FFmpeg -hide_banner -v error -nostdin -n @($job.InArgs) -i $src @($job.Args) $out
-        $code = $LASTEXITCODE
-    } else {
-        if ($Preset -ne 'pickaudio' -and (Test-KeepsAllAudio $job.Args)) { $job.Args = @($job.Args) + @(Get-TrackNameArgs $src) }
-        $total = Get-OutputDuration $src
-        if ($job.Pass1) {
-            Write-Host '  Проход 1 из 2 (анализ)' -ForegroundColor DarkGray
-            $code = Invoke-FFmpeg (@('-y') + @($job.InArgs) + @('-i', $src) + @($job.Pass1) + @('-')) $total
-            if ($code -eq 0) { Write-Host '  Проход 2 из 2 (кодирование)' -ForegroundColor DarkGray }
+        if (!$job.Custom -or $job.Custom -eq 'fit') { $out = New-Output $final }
+
+        Write-Host ''
+        $label = [IO.Path]::GetFileName($final)
+        if ($job.OutLabel) { $label = $job.OutLabel }
+        Write-Host "[$i/$n] $base.$srcExt  ->  $label" -ForegroundColor White
+        if ($job.Note) { Write-Host "  $($job.Note)" -ForegroundColor DarkGray }
+        $code = 0
+        if (-not $job.Custom -and $videoExt -contains $srcExt) { $job = Add-EvenSize (Add-StreamMaps $job $src) }
+        if ($job.Custom) {
+            switch ($job.Custom) {
+                'fit'    { $r = Invoke-Fit $src $out }
+                'subsx'  { $r = Invoke-SubsExtract $src }
+                'audiox' { $r = Invoke-AudioExtract $src }
+                'split'  { $r = Invoke-Split $src }
+                'frames' { $r = Invoke-Frames $src }
+                'check'  { $r = Invoke-Check $src }
+            }
+            if ("$r" -eq 'skip') { $ok++; continue }
+            if ($job.Custom -ne 'fit') {
+                # эти операции сами создают (и при отмене убирают) свои файлы
+                if ($script:cancelled) {
+                    Write-Host 'Отменено, недоделанные файлы удалены, исходник не тронут.' -ForegroundColor Yellow
+                    break
+                }
+                if ("$r" -eq '0') { $ok++ } else { $failed += $src }
+                continue
+            }
+            $code = [int]$r
+        } elseif ($noProgress -contains $Preset) {
+            & $FFmpeg -hide_banner -v error -nostdin -n @($job.InArgs) -i $src @($job.Args) $out
+            $code = $LASTEXITCODE
+        } else {
+            if ($Preset -ne 'pickaudio' -and (Test-KeepsAllAudio $job.Args)) { $job.Args = @($job.Args) + @(Get-TrackNameArgs $src) }
+            $total = Get-OutputDuration $src
+            if ($job.Pass1) {
+                Write-Host '  Проход 1 из 2 (анализ)' -ForegroundColor DarkGray
+                $code = Invoke-FFmpeg (@('-y') + @($job.InArgs) + @('-i', $src) + @($job.Pass1) + @('-')) $total
+                if ($code -eq 0) { Write-Host '  Проход 2 из 2 (кодирование)' -ForegroundColor DarkGray }
+            }
+            if ($code -eq 0) {
+                $code = Invoke-FFmpeg (@('-n') + @($job.InArgs) + @('-i', $src) + @($job.Args) + @($out)) $total
+            }
         }
-        if ($code -eq 0) {
-            $code = Invoke-FFmpeg (@('-n') + @($job.InArgs) + @('-i', $src) + @($job.Args) + @($out)) $total
+        if ($script:cancelled) {
+            Start-Sleep -Milliseconds 300   # дать ffmpeg отпустить файл
+            Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
+            Write-Host 'Недоделанный файл удалён, исходник не тронут.' -ForegroundColor Yellow
+            if ($i -lt $n) { Write-Host "Остальные файлы ($($n - $i)) не обрабатывались." -ForegroundColor Yellow }
+            break
         }
-    }
-    Remove-PassLogs
-    if ($script:cancelled) {
-        Start-Sleep -Milliseconds 300   # дать ffmpeg отпустить файл
-        Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
-        Write-Host 'Недоделанный файл удалён, исходник не тронут.' -ForegroundColor Yellow
-        if ($i -lt $n) { Write-Host "Остальные файлы ($($n - $i)) не обрабатывались." -ForegroundColor Yellow }
-        break
-    }
-    if ($code -ne 0 -or -not (Test-Path -LiteralPath $out)) {
-        Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
-        Write-Host 'Ошибка — исходник не тронут' -ForegroundColor Red
-        $failed += $src
-        continue
-    }
-    if ($replace) {
-        try { Send-ToRecycleBin $src }
-        catch {
-            # Исходник занят (например, открыт в плеере) — результат остаётся под временным именем
-            Write-Host "Не удалось убрать исходник в Корзину, результат сохранён как $([IO.Path]::GetFileName($out))" -ForegroundColor Red
+        if ($code -ne 0 -or -not (Test-Path -LiteralPath $out)) {
+            Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
+            Write-Host 'Ошибка — исходник не тронут' -ForegroundColor Red
             $failed += $src
             continue
         }
-        Rename-Item -LiteralPath $out -NewName "$base.$ext"
-        $final = Join-Path $dir "$base.$ext"
-    }
-    $script:lastOutput = $final
-    $ok++
+        $kind = ''
+        if ($videoExt -contains $srcExt -and $videoExt -contains $ext) { $kind = 'V:0' }
+        elseif ($audioExt -contains $ext -or $Preset -in @('extract','ringtone')) { $kind = 'a:0' }
+        if (!(Test-Output $out $kind)) { throw 'Пустой результат обработки' }
+        if ($replace -and $kind -eq 'V:0' -and $Preset -ne 'mute' -and @(Get-Streams $src 'a').Count -and !(Test-Output $out 'a:0')) {
+            throw 'В файле нет звука'
+        }
+        if ($replace) {
+            $saved = Join-Path $dir ('.original-' + [guid]::NewGuid().ToString('N') + '.' + $srcExt)
+            [IO.File]::Move($src,$saved)
+            try { Publish-Output $out }
+            catch {
+                [IO.File]::Move($saved,$src)
+                throw
+            }
+            try {
+                # Recycle under the original name, including same-extension replacements.
+                $holding = Join-Path $dir ([guid]::NewGuid().ToString('N'))
+                [void][IO.Directory]::CreateDirectory($holding)
+                $old = Join-Path $holding ([IO.Path]::GetFileName($src))
+                [IO.File]::Move($saved,$old)
+                $saved = $old
+                Send-ToRecycleBin $saved
+                [IO.Directory]::Delete($holding)
+            } catch { Write-Warning "Оригинал сохранён здесь: $saved"; $failed += $src; continue }
+        } else { Publish-Output $out }
+        $ok++
+    } catch {
+        Write-Host "$src — $($_.Exception.Message)" -ForegroundColor Red
+        $failed += $src
+        if ($script:cancelled) { break }
+    } finally { Remove-PassLogs }
 }
 
 Finish $ok $n $failed

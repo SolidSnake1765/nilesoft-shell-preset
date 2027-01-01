@@ -3,7 +3,7 @@
 Usage: python -I build_ffmpeg_nss.py <template> <output>
 
 Menu items only call ffmpeg-run.ps1 with a preset name (and value); the ffmpeg
-arguments themselves live in that script. The template uses the token BS for a
+arguments themselves live in that script. The template uses the token {BS} for a
 backslash, so no backslashes pass through tools that might treat them as escapes.
 """
 import sys
@@ -297,7 +297,7 @@ body += render(section("ff_video+'|'+ff_audio", [item('Проверить на �
 body += [
     "\titem(mode='multiple' title='Сведения о файле' tip='Кодеки, разрешение, длительность, битрейт'",
     '\t\tcmd-line=`/c (for %f in (@(sel(true," "))) do (echo. & "@ff_probe" -hide_banner "%~f")) & echo. & pause`)',
-    "\titem(mode='single' find=ff_video+'|'+ff_audio title='Воспроизвести в ffplay' tip='Пробел — пауза, Esc — закрыть'",
+    "\titem(mode='single' find=ff_video+'|'+ff_audio where=path.exists(ff_play) title='Воспроизвести в ffplay' tip='Пробел — пауза, Esc — закрыть'",
     "\t\tcmd=ff_play args='-hide_banner \"@sel.path\"')",
     "\titem(mode='multiple' title='Версия FFmpeg' keys='Shift' vis=key.shift()",
     '\t\tcmd-line=`/c ("@ff_exe" -hide_banner -version) & pause`)',
@@ -305,6 +305,8 @@ body += [
 
 bs = chr(92)
 text = open(tmpl_path, encoding='utf-8').read()
-text = text.replace('@@ITEMS@@', '\n'.join(body)).replace('BS', bs)
+if text.count('@@ITEMS@@') != 1:
+    raise ValueError('Expected exactly one @@ITEMS@@ marker')
+text = text.replace('{BS}', bs).replace('@@ITEMS@@', '\n'.join(body))
 open(out_path, 'w', encoding='utf-8', newline='\r\n').write(text)
 print('written', out_path, len(text.splitlines()), 'lines')

@@ -92,7 +92,7 @@ menu(mode='multiple' type='file|dir' title='Tools' image=icon.settings)
 	}
 }
 
-menu(mode='single' type='file|dir|back.dir|drive|back.drive' where=path.exists(ev_exe) title='Find in Everything' image=ev_exe)
+menu(mode='single' type='file|dir|back.dir|drive|back.drive' where=ev_exe_user != '-' and path.exists(ev_exe) title='Find in Everything' image=ev_exe)
 {
 	item(title='In this folder'
 		cmd='powershell.exe' args='@tools_hidden -Action everything -Value here @sel(true," ")' window='hidden')

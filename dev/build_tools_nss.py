@@ -3,7 +3,7 @@
 Usage: python -I build_tools_nss.py <tools.nss out> <select block out>
 
 Glyph icons are written as tokens like U+E239 and turned into Nilesoft escapes here,
-and BS stands for a backslash, so no backslashes pass through tools that might
+and {BS} stands for a backslash, so no backslashes pass through tools that might
 treat them as escapes. Menu items only call imports/tools-run.ps1.
 """
 import re
@@ -15,7 +15,7 @@ BSL = chr(92)
 
 def esc(text):
     text = re.sub(r'U\+([0-9A-F]{4})', lambda m: BSL + 'u' + m.group(1), text)
-    return text.replace('BS', BSL)
+    return text.replace('{BS}', BSL)
 
 
 def run(action, value='', files=True, hidden=False):
@@ -148,7 +148,7 @@ everything = menu('Найти в Everything', [
     ev('С таким же расширением здесь', 'sameext', extra="type='file'"),
     ev('С таким же расширением везде', 'sameextall', extra="type='file'"),
     ev('С таким же именем везде', 'samename', extra="type='file'", tip='Найдёт копии этого файла на всех дисках'),
-], extra="mode='single' type='file|dir|back.dir|drive|back.drive' where=path.exists(ev_exe)", image='ev_exe')
+], extra="mode='single' type='file|dir|back.dir|drive|back.drive' where=ev_exe_user != '-' and path.exists(ev_exe)", image='ev_exe')
 
 # ---------- Drive maintenance ----------
 drive = menu('Обслуживание диска', [
@@ -174,7 +174,7 @@ power = menu('Питание', [
     raw_item('Заблокировать', "cmd='rundll32.exe' args='user32.dll,LockWorkStation'", image='U+E100', extra="keys='Win+L'"),
     pw('Сон', 'sleep', 'U+E11C'),
     item('Гибернация', 'power', 'hibernate', image='U+E017', files=False, hidden=True,
-         extra="where=reg.get('HKLMBSSYSTEMBSCurrentControlSetBSControlBSPower', 'HibernateEnabled') == 1",
+         extra="where=reg.get('HKLM{BS}SYSTEM{BS}CurrentControlSet{BS}Control{BS}Power', 'HibernateEnabled') == 1",
          tip='Сохраняет всё на диск и полностью выключает компьютер'),
     SEP,
     pw('Перезагрузка', 'restart', 'U+E025', tip='Спросит подтверждение'),
@@ -219,7 +219,7 @@ def sel(title, value, extra=''):
 
 def with_hwnd(lines):
     # -Folder gets a trailing "BS.": "D:BS." instead of "D:BS", otherwise the backslash eats the closing quote
-    return [l.replace(' -Action select', ' -Hwnd @wnd.handle -Folder "@sel.dirBS." -Action select') for l in lines]
+    return [l.replace(' -Action select', ' -Hwnd @wnd.handle -Folder "@sel.dir{BS}." -Action select') for l in lines]
 
 
 select_block = []

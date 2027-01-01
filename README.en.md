@@ -89,22 +89,14 @@ without a program you simply do not get its items. If you install one later, run
 
 ## Option 1. Automatic setup (easier)
 
-1. Run **`Install.cmd`** and click "Yes" when it asks for administrator rights.
-2. Pick the menu language (the default is your Windows language) and the [theme](#themes) (the default is Acrylic).
-3. The setup will:
-   - find the Nilesoft Shell folder;
-   - save your current menu to `Nilesoft Shell/backup/before-preset-<date>`;
-   - copy the preset files;
-   - find ffmpeg, Everything and LosslessCut and show what it found. Enter = accept;
-     you can also type the number of another option or paste your own path;
-   - check the ffmpeg version and whether your graphics card can encode video;
-   - tell you which items will appear, which will be hidden and why;
-   - register Nilesoft Shell and restart Explorer (the taskbar blinks, that is normal).
-4. Right-click a file, a folder, the desktop or the taskbar.
+1. Run **Install.cmd**. Choose the menu language, Nilesoft folder and [theme](#themes).
+2. Review the paths to FFmpeg, Everything and LosslessCut. Enter accepts the first match. A dash disables the integration. The setup checks only the chosen FFmpeg build before requesting administrator rights.
+3. Approve the Windows prompt to back up the old menu and copy the new files. Confirm the source of an unrecognized Nilesoft build only if you trust it.
+4. Choose whether to register Nilesoft and restart Explorer. First-time setup requires registration.
 
-> If Windows says "Windows protected your PC", click "More info" → "Run anyway".
-> Windows does this for any downloaded `.cmd` file. The setup downloads nothing and sends nothing
-> anywhere: it only copies files into the Nilesoft Shell folder and writes program paths there.
+FFmpeg needs ffprobe in the same folder. Playback appears only with ffplay.
+Running setup as administrator or with `-Yes` skips FFmpeg and GPU probes. Use **FFmpeg → Settings → Check graphics card** afterwards.
+For isolated tests, use `-Offline -Target <folder> -NoRegister -NoElevate -Yes` with a disposable Nilesoft folder. This still copies files. `-NoProbe` alone keeps program discovery enabled.
 
 ## Option 2. Manual setup
 
@@ -201,7 +193,7 @@ $ev_exe_user = 'C:\Program Files\Everything\Everything.exe'
 $lc_exe_user = 'D:\Soft\LosslessCut\LosslessCut.exe'
 ```
 
-Empty quotes `''` mean "find it yourself". The only limitation: the path must not contain an apostrophe `'`.
+Use `-` to disable a program. Empty quotes `''` mean "find it yourself". The only limitation: the path must not contain an apostrophe `'`.
 
 ## Do I need to add anything to PATH?
 

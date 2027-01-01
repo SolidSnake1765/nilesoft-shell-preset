@@ -2,7 +2,7 @@
 
 Usage: python -I build_paths_nss.py <output> [ffmpeg bin dir] [Everything.exe] [LosslessCut.exe] [--lang ru|en]
 
-Empty values mean "search the usual install places". BS stands for a backslash, so no
+Empty values mean "search the usual install places". {BS} stands for a backslash, so no
 backslashes pass through tools that might treat them as escapes. The installer
 (install.ps1) fills the three *_user lines with the same format.
 Users edit this file by hand, so its comments come in the menu language (see NOTES).
@@ -28,7 +28,7 @@ NOTES = {
             'somewhere else, put its path in the quotes. The installer (Install.cmd) fills these lines itself.',
             'If a program is not found, its items are simply not shown in the menu.',
         ],
-        'ff': 'folder that contains ffmpeg.exe (usually ...BSbin)',
+        'ff': 'folder that contains ffmpeg.exe (usually ...{BS}bin)',
         'ev': 'full path to Everything.exe',
         'lc': 'full path to LosslessCut.exe',
         'below': '---------- no need to touch anything below ----------',
@@ -46,7 +46,7 @@ NOTES = {
             'в другом месте — впиши путь в кавычки. Установщик (Install.cmd) заполняет эти строки сам.',
             'Если программа не найдена, её пункты просто не показываются в меню.',
         ],
-        'ff': 'папка, где лежит ffmpeg.exe (обычно ...BSbin)',
+        'ff': 'папка, где лежит ffmpeg.exe (обычно ...{BS}bin)',
         'ev': 'полный путь к Everything.exe',
         'lc': 'полный путь к LosslessCut.exe',
         'below': '---------- дальше трогать не нужно ----------',
@@ -70,7 +70,10 @@ def chain(name, user_var, check, candidates):
     prev = user_var
     for i, cand in enumerate(candidates, 1):
         var = f'{name}_{i}' if i < len(candidates) else name
-        lines.append(f'${var} = eval(if(path.exists({check(prev)}), {prev}, {cand}))')
+        valid = f"path.exists({check(prev)})"
+        if name == 'ff_bin':
+            valid += f" and path.exists(path.combine({prev}, 'ffprobe.exe'))"
+        lines.append(f'${var} = eval(if({valid}, {prev}, {cand}))')
         prev = var
     return lines
 
@@ -87,7 +90,7 @@ ff = chain('ff_bin', 'ff_bin_user', ff_check, [
     "path.combine(sys.programdata, 'chocolatey', 'lib', 'ffmpeg', 'tools', 'ffmpeg', 'bin')",
     "path.combine(sys.programdata, 'chocolatey', 'bin')",
     "path.combine(sys.prog, 'ffmpeg', 'bin')",
-    "'C:BSffmpegBSbin'",
+    "'C:{BS}ffmpeg{BS}bin'",
 ])
 ev = chain('ev_exe', 'ev_exe_user', ev_check, [
     "path.combine(sys.prog, 'Everything', 'Everything.exe')",           # regular installer, winget voidtools.Everything
@@ -103,7 +106,9 @@ lc = chain('lc_exe', 'lc_exe_user', lc_check, [
 
 
 def q(v):
-    return "'" + v.replace(BSL, 'BS') + "'"
+    if any(c in v for c in "'\r\n"):
+        raise ValueError('Invalid path: apostrophes and line breaks are unsupported')
+    return "'" + v + "'"
 
 
 def comments(lines):
@@ -111,14 +116,14 @@ def comments(lines):
 
 
 text = comments(NOTES['head']) + f"""
-$ff_bin_user = {q(user[0])}    // {NOTES['ff']}
+$ff_bin_user = {q(user[0])}    // {NOTES['ff'].replace('{BS}', BSL)}
 $ev_exe_user = {q(user[1])}    // {NOTES['ev']}
 $lc_exe_user = {q(user[2])}    // {NOTES['lc']}
 
 // {NOTES['below']}
 // {NOTES['chain']}
 
-// FFmpeg: winget, scoop, chocolatey, Program Files, C:BSffmpeg
+// FFmpeg: winget, scoop, chocolatey, Program Files, C:{{BS}}ffmpeg
 """ + '\n'.join(ff) + """
 
 // Everything
@@ -130,6 +135,7 @@ $lc_exe_user = {q(user[2])}    // {NOTES['lc']}
 """ + comments(NOTES['gpu']) + """
 $has_gpu_hint = path.exists(path.combine(sys.bin, 'nvidia-smi.exe')) or path.exists(path.combine(sys.bin, 'amfrt64.dll'))
 """
-text = text.replace('BS', BSL)
+text = '\n'.join(line if line.startswith('$') and '_user = ' in line else line.replace('{BS}', BSL)
+                 for line in text.split('\n'))
 open(out, 'w', encoding='utf-8', newline='\r\n').write(text)
 print('written', out)

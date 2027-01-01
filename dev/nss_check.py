@@ -14,6 +14,15 @@ shell = os.path.join(root, 'shell.nss')
 imports = re.findall(r"^import\s+'([^']+)'", open(shell, encoding='utf-8-sig').read(), re.M)
 files = [shell] + [os.path.join(root, p) for p in imports]
 
+for script in ('ffmpeg-run.ps1', 'tools-run.ps1'):
+    if not os.path.isfile(os.path.join(root, 'imports', script)):
+        raise SystemExit('Missing script: ' + script)
+theme_dir = os.path.join(root, 'imports', 'themes')
+for theme in sorted(os.listdir(theme_dir)):
+    path = os.path.join(theme_dir, theme)
+    if theme.endswith('.nss') and os.path.normpath(path) not in {os.path.normpath(f) for f in files}:
+        files.append(path)
+
 BUILTIN = {'sel', 'sys', 'app', 'user', 'path', 'str', 'io', 'reg', 'key', 'keys', 'wnd', 'window', 'this', 'msg', 'image', 'icon',
            'title', 'command', 'input', 'id', 'if', 'quote', 'package', 'color', 'regex', 'ini', 'len', 'eval', 'for', 'theme', 'tip',
            'mode', 'type', 'vis', 'sep', 'separator', 'menu', 'item', 'null', 'true', 'false', 'clipboard', 'env', 'char', 'cmd',
@@ -84,8 +93,6 @@ for f in files:
                     stack.pop()
         elif kind == 'str':
             for var in re.findall(r'@([A-Za-z_][A-Za-z0-9_]*)', val):
-                if var not in declared and var not in BUILTIN and not var.startswith('ff_') is False:
-                    pass
                 if var not in declared and var not in BUILTIN:
                     print(f'{name}:{line}: @{var} used in a string but never declared'); problems += 1
             m = re.match(r'^([A-Za-z]:' + re.escape(chr(92)) + r'[^"*?<>|@]+' + r'\.(exe|dll|msc))$', val, re.I)
@@ -104,3 +111,5 @@ for f in files:
             ln = code_only.count('\n', 0, m.start()) + 1
             print(f'{name}:{ln}: bare identifier {var!r} is not a declared variable'); problems += 1
 print('files checked:', len(files), 'problems:', problems)
+
+sys.exit(1 if problems else 0)

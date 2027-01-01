@@ -5,4 +5,4 @@ $lc_ext = '.mp4|.mkv|.mov|.avi|.webm|.m4v|.ts|.mts|.m2ts|.flv|.wmv|.mpg|.mpeg|.3
 
 // Несколько выбранных файлов откроются в LosslessCut одним списком
 item(title='Открыть в LosslessCut' mode='multiple' type='file' find=lc_ext
-	where=path.exists(lc_exe) image=lc_exe cmd=lc_exe args=sel(true))
+	where=lc_exe_user != '-' and path.exists(lc_exe) image=lc_exe cmd=lc_exe args=sel(true))

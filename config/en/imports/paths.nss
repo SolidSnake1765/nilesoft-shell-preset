@@ -10,13 +10,13 @@ $lc_exe_user = ''    // full path to LosslessCut.exe
 // Each line: if the previous candidate exists, keep it, otherwise take the next one.
 
 // FFmpeg: winget, scoop, chocolatey, Program Files, C:\ffmpeg
-$ff_bin_1 = eval(if(path.exists(path.combine(ff_bin_user, 'ffmpeg.exe')), ff_bin_user, path.combine(path.combine(user.dir, 'AppData', 'Local'), 'Microsoft', 'WinGet', 'Links')))
-$ff_bin_2 = eval(if(path.exists(path.combine(ff_bin_1, 'ffmpeg.exe')), ff_bin_1, path.combine(sys.prog, 'WinGet', 'Links')))
-$ff_bin_3 = eval(if(path.exists(path.combine(ff_bin_2, 'ffmpeg.exe')), ff_bin_2, path.combine(user.dir, 'scoop', 'apps', 'ffmpeg', 'current', 'bin')))
-$ff_bin_4 = eval(if(path.exists(path.combine(ff_bin_3, 'ffmpeg.exe')), ff_bin_3, path.combine(sys.programdata, 'chocolatey', 'lib', 'ffmpeg', 'tools', 'ffmpeg', 'bin')))
-$ff_bin_5 = eval(if(path.exists(path.combine(ff_bin_4, 'ffmpeg.exe')), ff_bin_4, path.combine(sys.programdata, 'chocolatey', 'bin')))
-$ff_bin_6 = eval(if(path.exists(path.combine(ff_bin_5, 'ffmpeg.exe')), ff_bin_5, path.combine(sys.prog, 'ffmpeg', 'bin')))
-$ff_bin = eval(if(path.exists(path.combine(ff_bin_6, 'ffmpeg.exe')), ff_bin_6, 'C:\ffmpeg\bin'))
+$ff_bin_1 = eval(if(path.exists(path.combine(ff_bin_user, 'ffmpeg.exe')) and path.exists(path.combine(ff_bin_user, 'ffprobe.exe')), ff_bin_user, path.combine(path.combine(user.dir, 'AppData', 'Local'), 'Microsoft', 'WinGet', 'Links')))
+$ff_bin_2 = eval(if(path.exists(path.combine(ff_bin_1, 'ffmpeg.exe')) and path.exists(path.combine(ff_bin_1, 'ffprobe.exe')), ff_bin_1, path.combine(sys.prog, 'WinGet', 'Links')))
+$ff_bin_3 = eval(if(path.exists(path.combine(ff_bin_2, 'ffmpeg.exe')) and path.exists(path.combine(ff_bin_2, 'ffprobe.exe')), ff_bin_2, path.combine(user.dir, 'scoop', 'apps', 'ffmpeg', 'current', 'bin')))
+$ff_bin_4 = eval(if(path.exists(path.combine(ff_bin_3, 'ffmpeg.exe')) and path.exists(path.combine(ff_bin_3, 'ffprobe.exe')), ff_bin_3, path.combine(sys.programdata, 'chocolatey', 'lib', 'ffmpeg', 'tools', 'ffmpeg', 'bin')))
+$ff_bin_5 = eval(if(path.exists(path.combine(ff_bin_4, 'ffmpeg.exe')) and path.exists(path.combine(ff_bin_4, 'ffprobe.exe')), ff_bin_4, path.combine(sys.programdata, 'chocolatey', 'bin')))
+$ff_bin_6 = eval(if(path.exists(path.combine(ff_bin_5, 'ffmpeg.exe')) and path.exists(path.combine(ff_bin_5, 'ffprobe.exe')), ff_bin_5, path.combine(sys.prog, 'ffmpeg', 'bin')))
+$ff_bin = eval(if(path.exists(path.combine(ff_bin_6, 'ffmpeg.exe')) and path.exists(path.combine(ff_bin_6, 'ffprobe.exe')), ff_bin_6, 'C:\ffmpeg\bin'))
 
 // Everything
 $ev_exe_1 = eval(if(path.exists(ev_exe_user), ev_exe_user, path.combine(sys.prog, 'Everything', 'Everything.exe')))

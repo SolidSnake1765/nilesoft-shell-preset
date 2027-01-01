@@ -26,6 +26,8 @@ memory and graphics card. **Esc** or **Q** cancels: the unfinished file is delet
   or Intel, shown only if your card can do it); always wait for Enter at the end; beep when done;
   show the result in Explorer; **check graphics card** (after changing the card or the driver).
 
+When fitting a video to a size limit, select the audio tracks to keep. Enter keeps all tracks and their combined bitrate counts toward the limit. Converting multi-track audio produces one file per selected track. During batch trim, clips shorter than the start time are skipped.
+
 **Video**
 - **To MP4 without quality loss**: for files that Telegram and phones do not accept as video.
   "Automatic" copies a suitable video without re-encoding and re-encodes the rest almost losslessly.

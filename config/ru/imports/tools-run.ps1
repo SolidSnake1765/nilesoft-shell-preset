@@ -207,13 +207,18 @@ function Invoke-Rename {
         # без @(): Windows PowerShell отдаёт JSON-массив одним объектом, и @() обернул бы его ещё раз
         $pairs = Get-Content -LiteralPath $undoFile -Raw -Encoding UTF8 | ConvertFrom-Json
         $n = 0
+        $remaining = @()
         foreach ($p in $pairs) {
-            if (-not (Test-Path -LiteralPath $p.to)) { Write-Host "  уже нет: $([IO.Path]::GetFileName($p.to))" -ForegroundColor Yellow; continue }
+            if (-not (Test-Path -LiteralPath $p.to)) { $remaining += $p; Write-Host "  уже нет: $([IO.Path]::GetFileName($p.to))" -ForegroundColor Yellow; continue }
             try {
                 Rename-Safe $p.to ([IO.Path]::GetFileName($p.from))
                 Write-Host "  $([IO.Path]::GetFileName($p.to))  ->  $([IO.Path]::GetFileName($p.from))"
                 $n++
-            } catch { Write-Host "  Не удалось: $([IO.Path]::GetFileName($p.to)) — $($_.Exception.Message)" -ForegroundColor Red }
+            } catch { $remaining += $p; Write-Host "  Не удалось: $([IO.Path]::GetFileName($p.to)) — $($_.Exception.Message)" -ForegroundColor Red }
+        }
+        if ($remaining.Count) {
+            ConvertTo-Json -InputObject @($remaining) | Set-Content -LiteralPath $undoFile -Encoding UTF8
+            return $false
         }
         Remove-Item -LiteralPath $undoFile
         Write-Host "Возвращено имён: $n" -ForegroundColor Green
@@ -288,10 +293,13 @@ function Invoke-Rename {
 
 # Переименование, которое работает и когда меняется только регистр букв
 function Rename-Safe([string]$path, [string]$newName) {
+    $ErrorActionPreference = 'Stop'
     if ([IO.Path]::GetFileName($path).ToLower() -eq $newName.ToLower()) {
         $tmp = "$newName.rename-tmp-$PID"
         Rename-Item -LiteralPath $path -NewName $tmp
-        Rename-Item -LiteralPath (Join-Path ([IO.Path]::GetDirectoryName($path)) $tmp) -NewName $newName
+        $staged = Join-Path ([IO.Path]::GetDirectoryName($path)) $tmp
+        try { Rename-Item -LiteralPath $staged -NewName $newName }
+        catch { Rename-Item -LiteralPath $staged -NewName ([IO.Path]::GetFileName($path)); throw }
     } else {
         Rename-Item -LiteralPath $path -NewName $newName
     }
@@ -541,3 +549,4 @@ try {
     $result = $false
 }
 Done ([bool]$result)
+if (!$result) { exit 1 }
