@@ -7,7 +7,9 @@ compress, trim and fix video, audio and images in a couple of clicks, including 
 NVIDIA, AMD and Intel graphics. Plus 11 themes to choose from, Everything search, hashes, batch rename, share-as-link, disk images, power options and more.
 The menu comes in English and Russian. What every item does: [MENU.en.md](MENU.en.md).
 
-**FFmpeg → Photo effects / Video effects** includes 38 profiles, from CRTs to VHS and glitch. Try **Preview** on a single file before rendering.
+**FFmpeg → Split comparison** — select two images, two videos or one of each. Drag the divider and save a PNG frame or an MP4 video.
+
+**FFmpeg → Photo effects / Video effects** includes 38 profiles, from CRTs to VHS and glitch. Select one file and open **Effect gallery** to compare styles on your own frame, adjust intensity and save a copy.
 
 Made and tested on **Windows 11** with **Nilesoft Shell 1.9.18**.
 
@@ -125,7 +127,7 @@ For isolated tests, use `-Offline -Target <folder> -NoRegister -NoElevate -Yes` 
 | Program | For | Required? | Where to get it |
 |---|---|---|---|
 | **Nilesoft Shell** 1.9.18 or newer | The menu itself | **Yes** | <https://nilesoft.org/download> · `winget install Nilesoft.Shell` |
-| **FFmpeg** 7.0 or newer | The "FFmpeg" menu: video, audio, images | No | <https://www.gyan.dev/ffmpeg/builds/> · `winget install Gyan.FFmpeg` |
+| **FFmpeg** 9.0 or newer | The "FFmpeg" menu: video, audio, images | No | <https://www.gyan.dev/ffmpeg/builds/> · `winget install Gyan.FFmpeg` |
 | **Everything** | The "Find in Everything" menu | No | <https://www.voidtools.com/> · `winget install voidtools.Everything` |
 | **LosslessCut** | The "Open in LosslessCut" item | No | <https://github.com/mifi/lossless-cut/releases> (Windows archive) |
 | **WinRAR** | The "WinRar" menu (extract and archive) | No | <https://www.win-rar.com/> · `winget install RARLab.WinRAR` |
@@ -136,8 +138,7 @@ Already part of Windows, nothing to install: PowerShell 5.1, curl, disk check, I
 
 ### Which FFmpeg version
 
-- **FFmpeg 7.0 or newer.** Tested with 8.0.1 and 9.0.2. On 6.x and older some items may fail
-  (lossless rotation, for example). The setup warns you if the version is old.
+- **FFmpeg 9.0 or newer** is recommended for all features. Split comparison was tested with 9.0.2. Setup warns about older versions but still allows installation.
 - You need a build **with x264 and x265** (a GPL build). Both builds from gyan.dev work,
   `essentials` and `full`: they have everything the menu uses (x264, x265, AV1, WebP, stabilization,
   GPU encoders). BtbN builds work too, but only the `gpl` variant, not `lgpl`.

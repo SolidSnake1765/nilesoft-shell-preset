@@ -37,6 +37,9 @@ def render(node, indent):
         _, title, preset, value, tip, find, where = node
         args = '@ff_run -Preset ' + preset + (' -Value ' + value if value else '') + ' @sel(true," ")'
         attrs = "mode='multiple'" + (f" find='{find}'" if find else '') + (f' where={where}' if where else '') + f" title='{title}'"
+        if preset in ('gallery', 'compare'):
+            args = '-STA ' + args
+            attrs += " window='hidden'"
         lines = [f'{indent}item({attrs}']
         if tip:
             lines.append(f"{indent}\ttip='{tip}'")
@@ -334,7 +337,12 @@ def effect_options(title, key, choices, find=''):
 # Use a neutral label for batches because sel.file.ext describes only one file.
 is_photo = "str.contains('|'+ff_image+'|', '|.'+str.lower(str.trimstart(sel.file.ext, '.'))+'|')"
 fx_title = "if(sel.count>1, 'Эффекты', if(" + is_photo + ", 'Фотоэффекты', 'Видеоэффекты'))"
+# A localized catalog shared by the WPF picker and the quick actions.
+for group, entries in effects:
+    for code, label in entries:
+        body.append(f"\t// FX|{code}|'{group}'|'{label}'")
 fx = menu('FX_TITLE', [
+    item('Галерея эффектов', 'gallery', where='sel.count==1', tip='Сравнить с оригиналом и настроить интенсивность'),
     menu('Предпросмотр', effect_groups('fxpreview'), where='sel.count==1',
          tip='Сохранить и открыть результат в PNG'), SEP,
     *effect_groups('fx'), SEP,
@@ -352,6 +360,9 @@ pair = menu('Видео + музыка', [
     item('Заменить звук музыкой', 'addaudio', 'replace', tip='Звук видео заменяется выбранным файлом; короткая музыка повторяется по кругу'),
     item('Добавить музыку фоном', 'addaudio', 'mix', tip='Музыка тише и звучит поверх родного звука видео; короткая повторяется по кругу'),
 ], where='sel.count==2', tip='Выдели одно видео и один аудиофайл')
+body += render(section("ff_video+'|'+ff_image", [
+    item('Сравнить с границей', 'compare', where='sel.count==2', tip='Два фото, два видео или фото и видео'),
+]), '\t')
 body += render(pair, '\t')
 body += render(section("ff_video+'|'+ff_audio", [item('Проверить на ошибки', 'check', tip='Полное декодирование: покажет, есть ли в файле битые места')]), '\t')
 body += [

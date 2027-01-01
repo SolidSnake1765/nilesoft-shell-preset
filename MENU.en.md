@@ -65,6 +65,14 @@ downscale, rotate / flip, black and white, slideshow from the selected images, *
 
 For multiple files the menu is called **Effects**.
 
+**Split comparison** opens for two files. A appears on the left or top, B on the right or bottom. Use ⇄ to swap them. Drag the divider on the frame or use the slider. Press ▶ for muted playback and seek with the bottom slider. **PNG frame** saves the current split. Click the MP4 movement button to cycle through back and forth, one way and fixed.
+
+Two photos produce a 4, 6 or 10 second video. Videos start together and stop at the shorter duration. An image paired with a video stays still. GIFs and other images use the first frame. Choose the first audio track from A or B, or mute the output. The first input sets the canvas size rounded to even pixels. Black bars preserve aspect ratios when needed. Video previews run at 15 fps and MP4 at 30 fps. Both formats save a separate copy with the _compare suffix.
+
+**Effect gallery** works with a single file. The right pane loads 34 image or 38 video thumbnails. Pick a category and profile. Intensity ranges from 0 to 100% for this window only. Use ↺ to reset to 100%. Click **Compare** and drag the divider, or hold Space to see the entire original frame.
+
+**Save a copy** renders the original at full resolution using the current aspect ratio, curvature and encoding settings. Click **Stop** or press Esc to cancel. The gallery uses a scaled still frame. Fine grids, motion and phosphor trails may look different in the exported video. Closing the window removes temporary images.
+
 Select one file and choose **Preview → group → profile** to save and open a PNG. For video the sample is taken near 30% of the clip, up to 30 seconds in. A single frame cannot show flicker or the full motion trail. To process one or more files, choose the group directly in the effects menu.
 
 - Color CRTs — CGA ×2, EGA Hi, PAL TV, VGA Hi, VGA ×2, soft focus, aperture grille, arcade and MS-DOS.

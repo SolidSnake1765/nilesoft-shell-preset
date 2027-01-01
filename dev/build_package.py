@@ -74,7 +74,7 @@ THEME_LINE = r"^import\s+'imports/themes/[^']+\.nss'"
 shell = open(os.path.join(src, 'shell.nss'), encoding='utf-8-sig').read()
 imports = [n for n in re.findall(r"^import\s+'imports/([^']+)'", shell, re.M) if not n.startswith('themes/')]
 themes = sorted('themes/' + n for n in os.listdir(os.path.join(src, 'imports', 'themes')) if n.endswith('.nss'))
-names = ['shell.nss'] + ['imports/' + n for n in imports + themes + ['ffmpeg-run.ps1', 'tools-run.ps1']]
+names = ['shell.nss'] + ['imports/' + n for n in imports + themes + ['ffmpeg-run.ps1', 'tools-run.ps1', 'gallery.ps1', 'compare.ps1']]
 for name in names:
     dst = os.path.join(ru, name)
     if name == 'imports/paths.nss':

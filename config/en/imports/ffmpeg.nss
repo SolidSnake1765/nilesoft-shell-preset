@@ -560,8 +560,49 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 			tip='In alphabetical order, 1920×1080. Asks how many seconds to show each'
 			cmd='powershell.exe' args='@ff_run -Preset slideshow @sel(true," ")')
 	}
+	// FX|cga|'Color CRTs'|'CGA CRT ×2'
+	// FX|ega|'Color CRTs'|'EGA Hi CRT'
+	// FX|pal|'Color CRTs'|'PAL TV'
+	// FX|vga|'Color CRTs'|'VGA Hi CRT'
+	// FX|vga2|'Color CRTs'|'VGA CRT ×2'
+	// FX|fuzzy|'Color CRTs'|'Soft focus'
+	// FX|grille|'Color CRTs'|'Aperture grille'
+	// FX|arcade|'Color CRTs'|'Arcade cabinet'
+	// FX|dos|'Color CRTs'|'MS-DOS monitor'
+	// FX|ibm|'Monochrome CRTs'|'Green IBM 5151'
+	// FX|p7|'Monochrome CRTs'|'Worn P7 phosphor'
+	// FX|apple|'Monochrome CRTs'|'Green Apple II'
+	// FX|trs|'Monochrome CRTs'|'Black and white TRS-80 TV'
+	// FX|amber|'Monochrome CRTs'|'Amber CGA'
+	// FX|paper|'Monochrome CRTs'|'Paper white EGA'
+	// FX|white|'Monochrome CRTs'|'White phosphor'
+	// FX|lcd|'Flat panels'|'Inverted CGA LCD'
+	// FX|eld|'Flat panels'|'Electroluminescent EGA'
+	// FX|blue|'Flat panels'|'Wide blue LCD'
+	// FX|plasma|'Flat panels'|'Plasma 640×400'
+	// FX|lite|'Flat panels'|'Light LCD'
+	// FX|backlit|'Flat panels'|'White backlit LCD'
+	// FX|gameboy|'Flat panels'|'Game Boy'
+	// FX|4x1a|'RGBI dithering'|'4x1a'
+	// FX|4x2a|'RGBI dithering'|'4x2a'
+	// FX|4x1b|'RGBI dithering'|'4x1b'
+	// FX|4x2b|'RGBI dithering'|'4x2b'
+	// FX|8x2|'RGBI dithering'|'8x2'
+	// FX|16x2|'RGBI dithering'|'16x2'
+	// FX|t4x1|'RGBI dithering with flicker'|'t4x1'
+	// FX|t4x2|'RGBI dithering with flicker'|'t4x2'
+	// FX|t8x2|'RGBI dithering with flicker'|'t8x2'
+	// FX|t16x2|'RGBI dithering with flicker'|'t16x2'
+	// FX|vhs|'Cameras and styles'|'VHS tape'
+	// FX|film|'Cameras and styles'|'Vintage film'
+	// FX|cam90|'Cameras and styles'|'90s camcorder'
+	// FX|pixel|'Cameras and styles'|'Pixelation'
+	// FX|glitch|'Cameras and styles'|'Digital glitch'
 	menu(mode='multiple' find=ff_video+'|'+ff_image title=if(sel.count>1, 'Effects', if(str.contains('|'+ff_image+'|', '|.'+str.lower(str.trimstart(sel.file.ext, '.'))+'|'), 'Photo effects', 'Video effects')) tip='Always saves a copy — MP4 video or PNG image')
 	{
+		item(mode='multiple' where=sel.count==1 title='Effect gallery' window='hidden'
+			tip='Compare with the original and adjust intensity'
+			cmd='powershell.exe' args='-STA @ff_run -Preset gallery @sel(true," ")')
 		menu(mode='multiple' where=sel.count==1 title='Preview' tip='Save and open the result as a PNG')
 		{
 			menu(mode='multiple' title='Color CRTs')
@@ -804,6 +845,12 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 	}
 	separator()
 	// Info
+	menu(mode='multiple' expanded=1 find=ff_video+'|'+ff_image)
+	{
+		item(mode='multiple' where=sel.count==2 title='Split comparison' window='hidden'
+			tip='Two images, two videos or one of each'
+			cmd='powershell.exe' args='-STA @ff_run -Preset compare @sel(true," ")')
+	}
 	menu(mode='multiple' where=sel.count==2 title='Video + music' tip='Select one video and one audio file')
 	{
 		item(mode='multiple' title='Replace the audio with music'

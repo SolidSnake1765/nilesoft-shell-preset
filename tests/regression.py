@@ -131,10 +131,14 @@ target.mkdir()
 def install(*args, rc=0):
     return call(*ps, setup, '-Target', target, '-Offline', '-NoRegister', '-NoElevate', '-Yes', *args, expected=rc)
 install('-Lang', 'ru', '-Theme', 'sunset')
+assert (target / 'imports/gallery.ps1').read_bytes() == (pkg / 'config/ru/imports/gallery.ps1').read_bytes()
+assert (target / 'imports/compare.ps1').read_bytes() == (pkg / 'config/ru/imports/compare.ps1').read_bytes()
 assert next(target.glob('backup/*/imports/theme.nss')).read_text() == 'legacy'
 assert not (target / 'imports/theme.nss').exists()
 print('legacy ok')
 install('-Lang', 'en')
+assert (target / 'imports/gallery.ps1').read_bytes() == (pkg / 'config/en/imports/gallery.ps1').read_bytes()
+assert (target / 'imports/compare.ps1').read_bytes() == (pkg / 'config/en/imports/compare.ps1').read_bytes()
 assert 'sunset.nss' in (target / 'shell.nss').read_text('utf8')
 install('-Lang', 'ru', '-Theme', 'invalid', rc=1)
 assert len(list(target.glob('backup/*'))) == 2

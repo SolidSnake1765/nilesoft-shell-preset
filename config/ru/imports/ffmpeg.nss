@@ -560,8 +560,49 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 			tip='По алфавиту, 1920×1080. Спросит, сколько секунд показывать каждую'
 			cmd='powershell.exe' args='@ff_run -Preset slideshow @sel(true," ")')
 	}
+	// FX|cga|'Цветные ЭЛТ'|'ЭЛТ CGA ×2'
+	// FX|ega|'Цветные ЭЛТ'|'ЭЛТ EGA Hi'
+	// FX|pal|'Цветные ЭЛТ'|'Телевизор PAL'
+	// FX|vga|'Цветные ЭЛТ'|'ЭЛТ VGA Hi'
+	// FX|vga2|'Цветные ЭЛТ'|'ЭЛТ VGA ×2'
+	// FX|fuzzy|'Цветные ЭЛТ'|'Мягкий фокус'
+	// FX|grille|'Цветные ЭЛТ'|'Апертурная решётка'
+	// FX|arcade|'Цветные ЭЛТ'|'Аркадный автомат'
+	// FX|dos|'Цветные ЭЛТ'|'Монитор MS-DOS'
+	// FX|ibm|'Монохромные ЭЛТ'|'Зелёный IBM 5151'
+	// FX|p7|'Монохромные ЭЛТ'|'Выцветший люминофор P7'
+	// FX|apple|'Монохромные ЭЛТ'|'Зелёный Apple II'
+	// FX|trs|'Монохромные ЭЛТ'|'Чёрно-белый ТВ TRS-80'
+	// FX|amber|'Монохромные ЭЛТ'|'Янтарный CGA'
+	// FX|paper|'Монохромные ЭЛТ'|'Бумажно-белый EGA'
+	// FX|white|'Монохромные ЭЛТ'|'Белый люминофор'
+	// FX|lcd|'Плоские экраны'|'Инверсный ЖК CGA'
+	// FX|eld|'Плоские экраны'|'Электролюминесцентный EGA'
+	// FX|blue|'Плоские экраны'|'Синий ЖК широкоформатный'
+	// FX|plasma|'Плоские экраны'|'Плазма 640×400'
+	// FX|lite|'Плоские экраны'|'Светлый ЖК'
+	// FX|backlit|'Плоские экраны'|'Белая подсветка ЖК'
+	// FX|gameboy|'Плоские экраны'|'Game Boy'
+	// FX|4x1a|'Растр RGBI'|'4x1a'
+	// FX|4x2a|'Растр RGBI'|'4x2a'
+	// FX|4x1b|'Растр RGBI'|'4x1b'
+	// FX|4x2b|'Растр RGBI'|'4x2b'
+	// FX|8x2|'Растр RGBI'|'8x2'
+	// FX|16x2|'Растр RGBI'|'16x2'
+	// FX|t4x1|'Растр RGBI с мерцанием'|'t4x1'
+	// FX|t4x2|'Растр RGBI с мерцанием'|'t4x2'
+	// FX|t8x2|'Растр RGBI с мерцанием'|'t8x2'
+	// FX|t16x2|'Растр RGBI с мерцанием'|'t16x2'
+	// FX|vhs|'Камеры и стилизация'|'Видеокассета VHS'
+	// FX|film|'Камеры и стилизация'|'Старая киноплёнка'
+	// FX|cam90|'Камеры и стилизация'|'Камера 90-х'
+	// FX|pixel|'Камеры и стилизация'|'Пикселизация'
+	// FX|glitch|'Камеры и стилизация'|'Цифровой глитч'
 	menu(mode='multiple' find=ff_video+'|'+ff_image title=if(sel.count>1, 'Эффекты', if(str.contains('|'+ff_image+'|', '|.'+str.lower(str.trimstart(sel.file.ext, '.'))+'|'), 'Фотоэффекты', 'Видеоэффекты')) tip='Всегда создаётся копия — видео MP4 или картинка PNG')
 	{
+		item(mode='multiple' where=sel.count==1 title='Галерея эффектов' window='hidden'
+			tip='Сравнить с оригиналом и настроить интенсивность'
+			cmd='powershell.exe' args='-STA @ff_run -Preset gallery @sel(true," ")')
 		menu(mode='multiple' where=sel.count==1 title='Предпросмотр' tip='Сохранить и открыть результат в PNG')
 		{
 			menu(mode='multiple' title='Цветные ЭЛТ')
@@ -804,6 +845,12 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 	}
 	separator()
 	// Info
+	menu(mode='multiple' expanded=1 find=ff_video+'|'+ff_image)
+	{
+		item(mode='multiple' where=sel.count==2 title='Сравнить с границей' window='hidden'
+			tip='Два фото, два видео или фото и видео'
+			cmd='powershell.exe' args='-STA @ff_run -Preset compare @sel(true," ")')
+	}
 	menu(mode='multiple' where=sel.count==2 title='Видео + музыка' tip='Выдели одно видео и один аудиофайл')
 	{
 		item(mode='multiple' title='Заменить звук музыкой'

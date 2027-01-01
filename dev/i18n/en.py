@@ -575,4 +575,10 @@ EN = {
     'ЭЛТ VGA ×2': 'VGA CRT ×2',
     'Электролюминесцентный EGA': 'Electroluminescent EGA',
     'Янтарный CGA': 'Amber CGA',
+    # Effect gallery
+    'Галерея эффектов': 'Effect gallery',
+    'Сравнить с оригиналом и настроить интенсивность': 'Compare with the original and adjust intensity',
+    # Split comparison
+    'Сравнить с границей': 'Split comparison',
+    'Два фото, два видео или фото и видео': 'Two images, two videos or one of each',
 }

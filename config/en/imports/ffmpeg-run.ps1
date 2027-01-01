@@ -50,7 +50,7 @@ function Test-Output([string]$file, [string]$kind = '') {
 }
 $RegKey = 'HKCU:\Software\Nilesoft-FFmpeg-menu'
 $cfg = Get-ItemProperty -Path $RegKey -ErrorAction SilentlyContinue
-$replaceMode = ($cfg.Mode -eq 'replace' -and $Preset -notin @('fx','fxpreview'))
+$replaceMode = ($cfg.Mode -eq 'replace' -and $Preset -notin @('fx','fxpreview','gallery','compare'))
 $toSubfolder = ($cfg.OutDir -eq 'sub')
 $alwaysWait = ($cfg.Window -eq 'wait')
 $beepAtEnd = ($cfg.Beep -eq 'on')
@@ -345,15 +345,17 @@ if ($Preset -eq 'gpu-detect') {
     exit 0
 }
 
-$encName = 'CPU'
-if ($cfg.Encoder -eq 'gpu') {
-    if (Use-Gpu) { $encName = 'graphics card (' + $gpuNames[(Get-Gpu).Vendor] + ')' }
-    else { $encName = 'CPU (no graphics card for encoding found)' }
-}
-if ($replaceMode) { Write-Host "Mode: replace (sources go to the Recycle Bin) · video: $encName" -ForegroundColor Yellow }
-else { Write-Host "Mode: copy (sources stay untouched) · video: $encName" -ForegroundColor Cyan }
-if (-not [Console]::IsOutputRedirected -and $Preset -notin @('image', 'ico', 'gray', 'upscale', 'downscale', 'irotate', 'frame', 'sheet', 'spectrum', 'web', 'squarecrop', 'collage')) {
-    Write-Host 'Esc or Q = cancel' -ForegroundColor DarkGray
+if ($Preset -notin @('gallery','compare')) {
+    $encName = 'CPU'
+    if ($cfg.Encoder -eq 'gpu') {
+        if (Use-Gpu) { $encName = 'graphics card (' + $gpuNames[(Get-Gpu).Vendor] + ')' }
+        else { $encName = 'CPU (no graphics card for encoding found)' }
+    }
+    if ($replaceMode) { Write-Host "Mode: replace (sources go to the Recycle Bin) · video: $encName" -ForegroundColor Yellow }
+    else { Write-Host "Mode: copy (sources stay untouched) · video: $encName" -ForegroundColor Cyan }
+    if (-not [Console]::IsOutputRedirected -and $Preset -notin @('image', 'ico', 'gray', 'upscale', 'downscale', 'irotate', 'frame', 'sheet', 'spectrum', 'web', 'squarecrop', 'collage')) {
+        Write-Host 'Esc or Q = cancel' -ForegroundColor DarkGray
+    }
 }
 
 # Trim: the time is asked once for all files (or comes in -Value as ‹start~end›)
@@ -474,10 +476,10 @@ function Get-DotScreen([string]$id) {
     return "format=gbrp,geq=g='st(0,$code);255*$test':r=0:b=0:i=nearest,extractplanes=g"
 }
 
-function Get-EffectJob($j, [string]$src, [string]$srcExt, [string]$id) {
+function Get-EffectJob($j, [string]$src, [string]$srcExt, [string]$id, $sample = $null, [int]$strength = -1) {
     $movie = $videoExt -contains $srcExt
     $preview = $Preset -eq 'fxpreview'
-    $main = Get-MainVideoIndex $src
+    $main = if ($sample) { 0 } else { Get-MainVideoIndex $src }
     if ($null -eq $main) { throw 'No video stream or image' }
     $temporal = $id -in @('t4x1','t4x2','t8x2','t16x2')
     if ($id -notmatch '^[a-z0-9]+$') { throw 'Unknown video effect' }
@@ -578,8 +580,10 @@ function Get-EffectJob($j, [string]$src, [string]$srcExt, [string]$id) {
     }
 
     # Resolve display geometry once, including anamorphic and rotated sources.
-    $meta = ((& $FFprobe -v error -select_streams $main -show_entries 'stream=width,height,sample_aspect_ratio:stream_side_data=rotation' -of json $src 2>$null) -join '') | ConvertFrom-Json
-    $s = $meta.streams[0]
+    if ($sample) { $s = $sample } else {
+        $meta = ((& $FFprobe -v error -select_streams $main -show_entries 'stream=width,height,sample_aspect_ratio:stream_side_data=rotation' -of json $src 2>$null) -join '') | ConvertFrom-Json
+        $s = $meta.streams[0]
+    }
     $w = [double]$s.width
     $h = [double]$s.height
     if ($w -lt 1 -or $h -lt 1) { throw 'No video stream or image' }
@@ -640,11 +644,21 @@ function Get-EffectJob($j, [string]$src, [string]$srcExt, [string]$id) {
         }
     }
     $graph = $f -join ','
-    if ($cfg.FxStrength -in @('25','50','75')) {
-        $mix = Format-Num ([int]$cfg.FxStrength / 100)
+    if ($strength -lt 0) {
+        $strength = if ($cfg.FxStrength -in @('25','50','75')) { [int]$cfg.FxStrength } else { 100 }
+    }
+    if ($strength -eq 0) {
+        $graph = "$($scale)bicubic,setsar=1"
+    } elseif ($strength -lt 100) {
+        $mix = Format-Num ($strength / 100)
         $graph = "split[raw][work];[raw]$($scale)bicubic,setsar=1,format=gbrp[base];[work]$graph,format=gbrp[fx];[fx][base]blend=all_opacity=$mix"
     }
     if ($ratio) { $graph += ",format=gbrp,pad=$($cw):$($ch):(ow-iw)/2:(oh-ih)/2:black" }
+    if ($sample) {
+        $j.Graph = $graph
+        $j.Base = "$($scale)bicubic,setsar=1,format=gbrp,pad=$($cw):$($ch):(ow-iw)/2:(oh-ih)/2:black"
+        return $j
+    }
     $j.Replace = $false
     $j.Suffix = "(FX $id)"
     $j.Args = @('-map',"0:$main",'-vf',$graph)
@@ -1055,25 +1069,31 @@ function Test-CancelKey {
 
 # Runs ffmpeg with a progress bar. $total is the expected result length in seconds
 # (0 — unknown, then only the processed time is shown). Returns the exit code.
+function Start-EncoderProcess([string[]]$ffArgs, [switch]$RawPreview) {
+    $psi = New-Object Diagnostics.ProcessStartInfo
+    $psi.FileName = $FFmpeg
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    $psi.CreateNoWindow = $true
+    $psi.WorkingDirectory = $env:TEMP
+    $quoted = foreach ($arg in $ffArgs) {
+        '"' + (($arg -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+    }
+    $psi.Arguments = '-hide_banner -v error -nostats -nostdin -progress pipe:1 -stats_period 0.5 ' + ($quoted -join ' ')
+    if ($RawPreview) { $psi.Arguments = '-hide_banner -v error -nostats -nostdin ' + ($quoted -join ' ') }
+    $proc = [Diagnostics.Process]::Start($psi)
+    return $proc
+}
+
 function Invoke-FFmpeg([string[]]$ffArgs, [double]$total) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $state = @{ Cur = 0.0; Spd = ''; Shown = $false; Top = -1; Proc = $null; LastCpu = 0.0; LastWall = 0.0; Cpu = 0; Ram = 0; Gpu = ''; GpuAt = -10.0 }
     # Ctrl+C does not kill the window but arrives as a key; -nostdin keeps ffmpeg from grabbing key presses
     if (-not $plainOut) { [Console]::TreatControlCAsInput = $true }
     try {
-        $psi = New-Object Diagnostics.ProcessStartInfo
-        $psi.FileName = $FFmpeg
-        $psi.UseShellExecute = $false
-        $psi.RedirectStandardOutput = $true
-        $psi.RedirectStandardError = $true
-        $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
-        $psi.CreateNoWindow = $true
-        $psi.WorkingDirectory = $env:TEMP
-        $quoted = foreach ($arg in $ffArgs) {
-            '"' + (($arg -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
-        }
-        $psi.Arguments = '-hide_banner -v error -nostats -nostdin -progress pipe:1 -stats_period 0.5 ' + ($quoted -join ' ')
-        $proc = [Diagnostics.Process]::Start($psi)
+        $proc = Start-EncoderProcess $ffArgs
         $state.Proc = $proc
         $errors = $proc.StandardError.ReadToEndAsync()
         $pending = $proc.StandardOutput.ReadLineAsync()
@@ -1818,6 +1838,23 @@ if ($Preset -eq 'concat') {
         Finish 0 1 @($first)
     } else { Publish-Output $out; Finish 1 1 @() }
     return
+}
+
+if ($Preset -in @('gallery','compare')) {
+    try {
+        $ErrorActionPreference = 'Stop'
+        Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
+        if ($Preset -eq 'compare') {
+            . (Join-Path $PSScriptRoot 'compare.ps1') -Sources $Files
+        } else {
+            . (Join-Path $PSScriptRoot 'gallery.ps1') -SourceFile $Files[0]
+        }
+    } catch {
+        if ($NoPause) { throw }
+        [void][Windows.MessageBox]::Show($_.Exception.Message,'FFmpeg','OK','Error')
+        exit 1
+    }
+    exit 0
 }
 
 $n = $Files.Count

@@ -79,7 +79,7 @@ $themes = @(
     @('fluent', 'Fluent', 'Fluent', 'градиент из цвета акцента Windows', 'gradient made of the Windows accent color')
 )
 $template = [IO.File]::ReadAllText((Join-Path $ConfigDir 'shell.nss'))
-$required = @('imports/ffmpeg-run.ps1','imports/tools-run.ps1','imports/paths.nss')
+$required = @('imports/ffmpeg-run.ps1','imports/tools-run.ps1','imports/gallery.ps1','imports/compare.ps1','imports/paths.nss')
 $required += @($themes | ForEach-Object { "imports/themes/$($_[0]).nss" })
 $required += @([regex]::Matches($template,"(?m)^import\s+'(imports/[^']+)'") | ForEach-Object { $_.Groups[1].Value })
 if ($template -notmatch "(?m)^import\s+'imports/themes/[^']+\.nss'") { throw 'Invalid theme import' }
@@ -334,11 +334,11 @@ if (!$Choices) {
     $ff = Select-Program 'FFmpeg' (T 'меню FFmpeg (видео, звук, картинки)' 'FFmpeg menu (video, audio, images)') $ffFound $ffCheck `
         (T 'Скачать: https://www.gyan.dev/ffmpeg/builds/ или: winget install Gyan.FFmpeg' 'Get it: https://www.gyan.dev/ffmpeg/builds/ or: winget install Gyan.FFmpeg')
     if ($ff -and $ff -ne '-' -and !$NoProbe) {
-        # Version 7.0+ and a GPL build (with x264/x265) are needed
+        # Version 9.0+ and a GPL build (with x264/x265) are needed
         $v = Get-FFmpegVersion $ff
-        if ($v -gt [version]'0.0' -and $v -lt [version]'7.0') {
-            Say (T "   Внимание: FFmpeg $v старый. Нужен 7.0 или новее, иначе часть пунктов не сработает." `
-                   "   Warning: FFmpeg $v is old. Version 7.0 or newer is needed, otherwise some items will fail.") Yellow
+        if ($v -gt [version]'0.0' -and $v -lt [version]'9.0') {
+            Say (T "   Внимание: FFmpeg $v старый. Для всех функций рекомендуется 9.0 или новее." `
+                   "   Warning: FFmpeg $v is old. Version 9.0 or newer is recommended for all features.") Yellow
         }
         $encoders = "$(& (Join-Path $ff 'ffmpeg.exe') -hide_banner -encoders 2>$null)"
         if ($encoders -notmatch 'libx264' -or $encoders -notmatch 'libx265') {
