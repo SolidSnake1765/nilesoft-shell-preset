@@ -7,6 +7,8 @@ compress, trim and fix video, audio and images in a couple of clicks, including 
 NVIDIA, AMD and Intel graphics. Plus 11 themes to choose from, Everything search, hashes, batch rename, share-as-link, disk images, power options and more.
 The menu comes in English and Russian. What every item does: [MENU.en.md](MENU.en.md).
 
+**FFmpeg → Photo effects / Video effects** includes 38 profiles, from CRTs to VHS and glitch. Try **Preview** on a single file before rendering.
+
 Made and tested on **Windows 11** with **Nilesoft Shell 1.9.18**.
 
 

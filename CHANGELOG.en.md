@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 
 ## [Unreleased]
 
+### Added
+- Video effects with 38 profiles, PNG previews, intensity, curvature, aspect ratio and encoding quality controls.
+
 ### Fixed
 - Splitting checks all part names. Replacement validates the result and protects existing temporary files. Batch trim skips clips shorter than the start time.
 - Size limits account for the selected audio tracks. HQ keeps AAC and converts other tracks. Multi-track audio conversion writes separate files.

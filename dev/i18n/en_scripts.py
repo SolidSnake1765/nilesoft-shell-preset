@@ -459,4 +459,9 @@ EN = {
     'Получилось частей: $($parts.Count)': 'Parts created: $($parts.Count)',
     'Извлечено дорожек $made из $($keep.Count)': 'Extracted $made of $($keep.Count) audio tracks',
     'Извлечено субтитров $made из $(@($subs).Count)': 'Extracted $made of $(@($subs).Count) subtitle tracks',
+    # Video effects
+    'Мерцающий растр доступен только для видео': 'Flickering dot screens require video',
+    'Неизвестный видеоэффект': 'Unknown video effect',
+    'Нет видеопотока или изображения': 'No video stream or image',
+    'Слишком большой кадр для эффекта': 'Frame too large for this effect',
 }

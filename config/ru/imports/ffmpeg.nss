@@ -560,6 +560,248 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 			tip='По алфавиту, 1920×1080. Спросит, сколько секунд показывать каждую'
 			cmd='powershell.exe' args='@ff_run -Preset slideshow @sel(true," ")')
 	}
+	menu(mode='multiple' find=ff_video+'|'+ff_image title=if(sel.count>1, 'Эффекты', if(str.contains('|'+ff_image+'|', '|.'+str.lower(str.trimstart(sel.file.ext, '.'))+'|'), 'Фотоэффекты', 'Видеоэффекты')) tip='Всегда создаётся копия — видео MP4 или картинка PNG')
+	{
+		menu(mode='multiple' where=sel.count==1 title='Предпросмотр' tip='Сохранить и открыть результат в PNG')
+		{
+			menu(mode='multiple' title='Цветные ЭЛТ')
+			{
+				item(mode='multiple' title='ЭЛТ CGA ×2'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value cga @sel(true," ")')
+				item(mode='multiple' title='ЭЛТ EGA Hi'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value ega @sel(true," ")')
+				item(mode='multiple' title='Телевизор PAL'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value pal @sel(true," ")')
+				item(mode='multiple' title='ЭЛТ VGA Hi'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value vga @sel(true," ")')
+				item(mode='multiple' title='ЭЛТ VGA ×2'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value vga2 @sel(true," ")')
+				item(mode='multiple' title='Мягкий фокус'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value fuzzy @sel(true," ")')
+				item(mode='multiple' title='Апертурная решётка'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value grille @sel(true," ")')
+				item(mode='multiple' title='Аркадный автомат'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value arcade @sel(true," ")')
+				item(mode='multiple' title='Монитор MS-DOS'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value dos @sel(true," ")')
+			}
+			menu(mode='multiple' title='Монохромные ЭЛТ')
+			{
+				item(mode='multiple' title='Зелёный IBM 5151'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value ibm @sel(true," ")')
+				item(mode='multiple' title='Выцветший люминофор P7'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value p7 @sel(true," ")')
+				item(mode='multiple' title='Зелёный Apple II'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value apple @sel(true," ")')
+				item(mode='multiple' title='Чёрно-белый ТВ TRS-80'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value trs @sel(true," ")')
+				item(mode='multiple' title='Янтарный CGA'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value amber @sel(true," ")')
+				item(mode='multiple' title='Бумажно-белый EGA'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value paper @sel(true," ")')
+				item(mode='multiple' title='Белый люминофор'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value white @sel(true," ")')
+			}
+			menu(mode='multiple' title='Плоские экраны')
+			{
+				item(mode='multiple' title='Инверсный ЖК CGA'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value lcd @sel(true," ")')
+				item(mode='multiple' title='Электролюминесцентный EGA'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value eld @sel(true," ")')
+				item(mode='multiple' title='Синий ЖК широкоформатный'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value blue @sel(true," ")')
+				item(mode='multiple' title='Плазма 640×400'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value plasma @sel(true," ")')
+				item(mode='multiple' title='Светлый ЖК'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value lite @sel(true," ")')
+				item(mode='multiple' title='Белая подсветка ЖК'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value backlit @sel(true," ")')
+				item(mode='multiple' title='Game Boy'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value gameboy @sel(true," ")')
+			}
+			menu(mode='multiple' title='Растр RGBI')
+			{
+				item(mode='multiple' title='4x1a'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 4x1a @sel(true," ")')
+				item(mode='multiple' title='4x2a'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 4x2a @sel(true," ")')
+				item(mode='multiple' title='4x1b'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 4x1b @sel(true," ")')
+				item(mode='multiple' title='4x2b'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 4x2b @sel(true," ")')
+				item(mode='multiple' title='8x2'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 8x2 @sel(true," ")')
+				item(mode='multiple' title='16x2'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 16x2 @sel(true," ")')
+			}
+			menu(mode='multiple' find=ff_video title='Растр RGBI с мерцанием' tip='Быстрое мерцание — избегай при светочувствительности')
+			{
+				item(mode='multiple' title='t4x1'
+					tip='Быстрое мерцание — избегай при светочувствительности'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value t4x1 @sel(true," ")')
+				item(mode='multiple' title='t4x2'
+					tip='Быстрое мерцание — избегай при светочувствительности'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value t4x2 @sel(true," ")')
+				item(mode='multiple' title='t8x2'
+					tip='Быстрое мерцание — избегай при светочувствительности'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value t8x2 @sel(true," ")')
+				item(mode='multiple' title='t16x2'
+					tip='Быстрое мерцание — избегай при светочувствительности'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value t16x2 @sel(true," ")')
+			}
+			menu(mode='multiple' title='Камеры и стилизация')
+			{
+				item(mode='multiple' title='Видеокассета VHS'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value vhs @sel(true," ")')
+				item(mode='multiple' title='Старая киноплёнка'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value film @sel(true," ")')
+				item(mode='multiple' title='Камера 90-х'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value cam90 @sel(true," ")')
+				item(mode='multiple' title='Пикселизация'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value pixel @sel(true," ")')
+				item(mode='multiple' title='Цифровой глитч'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value glitch @sel(true," ")')
+			}
+		}
+		separator()
+		menu(mode='multiple' title='Цветные ЭЛТ')
+		{
+			item(mode='multiple' title='ЭЛТ CGA ×2'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value cga @sel(true," ")')
+			item(mode='multiple' title='ЭЛТ EGA Hi'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value ega @sel(true," ")')
+			item(mode='multiple' title='Телевизор PAL'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value pal @sel(true," ")')
+			item(mode='multiple' title='ЭЛТ VGA Hi'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value vga @sel(true," ")')
+			item(mode='multiple' title='ЭЛТ VGA ×2'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value vga2 @sel(true," ")')
+			item(mode='multiple' title='Мягкий фокус'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value fuzzy @sel(true," ")')
+			item(mode='multiple' title='Апертурная решётка'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value grille @sel(true," ")')
+			item(mode='multiple' title='Аркадный автомат'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value arcade @sel(true," ")')
+			item(mode='multiple' title='Монитор MS-DOS'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value dos @sel(true," ")')
+		}
+		menu(mode='multiple' title='Монохромные ЭЛТ')
+		{
+			item(mode='multiple' title='Зелёный IBM 5151'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value ibm @sel(true," ")')
+			item(mode='multiple' title='Выцветший люминофор P7'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value p7 @sel(true," ")')
+			item(mode='multiple' title='Зелёный Apple II'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value apple @sel(true," ")')
+			item(mode='multiple' title='Чёрно-белый ТВ TRS-80'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value trs @sel(true," ")')
+			item(mode='multiple' title='Янтарный CGA'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value amber @sel(true," ")')
+			item(mode='multiple' title='Бумажно-белый EGA'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value paper @sel(true," ")')
+			item(mode='multiple' title='Белый люминофор'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value white @sel(true," ")')
+		}
+		menu(mode='multiple' title='Плоские экраны')
+		{
+			item(mode='multiple' title='Инверсный ЖК CGA'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value lcd @sel(true," ")')
+			item(mode='multiple' title='Электролюминесцентный EGA'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value eld @sel(true," ")')
+			item(mode='multiple' title='Синий ЖК широкоформатный'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value blue @sel(true," ")')
+			item(mode='multiple' title='Плазма 640×400'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value plasma @sel(true," ")')
+			item(mode='multiple' title='Светлый ЖК'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value lite @sel(true," ")')
+			item(mode='multiple' title='Белая подсветка ЖК'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value backlit @sel(true," ")')
+			item(mode='multiple' title='Game Boy'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value gameboy @sel(true," ")')
+		}
+		menu(mode='multiple' title='Растр RGBI')
+		{
+			item(mode='multiple' title='4x1a'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 4x1a @sel(true," ")')
+			item(mode='multiple' title='4x2a'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 4x2a @sel(true," ")')
+			item(mode='multiple' title='4x1b'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 4x1b @sel(true," ")')
+			item(mode='multiple' title='4x2b'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 4x2b @sel(true," ")')
+			item(mode='multiple' title='8x2'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 8x2 @sel(true," ")')
+			item(mode='multiple' title='16x2'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 16x2 @sel(true," ")')
+		}
+		menu(mode='multiple' find=ff_video title='Растр RGBI с мерцанием' tip='Быстрое мерцание — избегай при светочувствительности')
+		{
+			item(mode='multiple' title='t4x1'
+				tip='Быстрое мерцание — избегай при светочувствительности'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value t4x1 @sel(true," ")')
+			item(mode='multiple' title='t4x2'
+				tip='Быстрое мерцание — избегай при светочувствительности'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value t4x2 @sel(true," ")')
+			item(mode='multiple' title='t8x2'
+				tip='Быстрое мерцание — избегай при светочувствительности'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value t8x2 @sel(true," ")')
+			item(mode='multiple' title='t16x2'
+				tip='Быстрое мерцание — избегай при светочувствительности'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value t16x2 @sel(true," ")')
+		}
+		menu(mode='multiple' title='Камеры и стилизация')
+		{
+			item(mode='multiple' title='Видеокассета VHS'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value vhs @sel(true," ")')
+			item(mode='multiple' title='Старая киноплёнка'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value film @sel(true," ")')
+			item(mode='multiple' title='Камера 90-х'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value cam90 @sel(true," ")')
+			item(mode='multiple' title='Пикселизация'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value pixel @sel(true," ")')
+			item(mode='multiple' title='Цифровой глитч'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value glitch @sel(true," ")')
+		}
+		separator()
+		menu(mode='multiple' title='Интенсивность')
+		{
+			item(mode='multiple' title='100%' checked=if(reg.get(ff_key, 'FxStrength') != '75' and reg.get(ff_key, 'FxStrength') != '50' and reg.get(ff_key, 'FxStrength') != '25', true, false)
+				cmd=reg.set(ff_key, 'FxStrength', '100', reg.sz))
+			item(mode='multiple' title='75%' checked=if(reg.get(ff_key, 'FxStrength') == '75', true, false)
+				cmd=reg.set(ff_key, 'FxStrength', '75', reg.sz))
+			item(mode='multiple' title='50%' checked=if(reg.get(ff_key, 'FxStrength') == '50', true, false)
+				cmd=reg.set(ff_key, 'FxStrength', '50', reg.sz))
+			item(mode='multiple' title='25%' checked=if(reg.get(ff_key, 'FxStrength') == '25', true, false)
+				cmd=reg.set(ff_key, 'FxStrength', '25', reg.sz))
+		}
+		menu(mode='multiple' title='Изгиб экрана')
+		{
+			item(mode='multiple' title='По профилю' checked=if(reg.get(ff_key, 'FxCurve') != 'off' and reg.get(ff_key, 'FxCurve') != 'high', true, false)
+				cmd=reg.set(ff_key, 'FxCurve', 'auto', reg.sz))
+			item(mode='multiple' title='Без изгиба' checked=if(reg.get(ff_key, 'FxCurve') == 'off', true, false)
+				cmd=reg.set(ff_key, 'FxCurve', 'off', reg.sz))
+			item(mode='multiple' title='Сильный' checked=if(reg.get(ff_key, 'FxCurve') == 'high', true, false)
+				cmd=reg.set(ff_key, 'FxCurve', 'high', reg.sz))
+		}
+		menu(mode='multiple' title='Формат кадра')
+		{
+			item(mode='multiple' title='Как у исходника' checked=if(reg.get(ff_key, 'FxAspect') != '43' and reg.get(ff_key, 'FxAspect') != '169', true, false)
+				cmd=reg.set(ff_key, 'FxAspect', 'auto', reg.sz))
+			item(mode='multiple' title='4:3' checked=if(reg.get(ff_key, 'FxAspect') == '43', true, false)
+				cmd=reg.set(ff_key, 'FxAspect', '43', reg.sz))
+			item(mode='multiple' title='16:9' checked=if(reg.get(ff_key, 'FxAspect') == '169', true, false)
+				cmd=reg.set(ff_key, 'FxAspect', '169', reg.sz))
+		}
+		menu(mode='multiple' find=ff_video title='Качество видео')
+		{
+			item(mode='multiple' title='Обычное' checked=if(reg.get(ff_key, 'FxQuality') != 'fine' and reg.get(ff_key, 'FxQuality') != 'fast', true, false)
+				cmd=reg.set(ff_key, 'FxQuality', 'normal', reg.sz))
+			item(mode='multiple' title='Высокое' checked=if(reg.get(ff_key, 'FxQuality') == 'fine', true, false)
+				cmd=reg.set(ff_key, 'FxQuality', 'fine', reg.sz))
+			item(mode='multiple' title='Быстрое' checked=if(reg.get(ff_key, 'FxQuality') == 'fast', true, false)
+				cmd=reg.set(ff_key, 'FxQuality', 'fast', reg.sz))
+		}
+	}
 	separator()
 	// Info
 	menu(mode='multiple' where=sel.count==2 title='Видео + музыка' tip='Выдели одно видео и один аудиофайл')

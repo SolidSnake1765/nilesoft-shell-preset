@@ -50,7 +50,7 @@ function Test-Output([string]$file, [string]$kind = '') {
 }
 $RegKey = 'HKCU:\Software\Nilesoft-FFmpeg-menu'
 $cfg = Get-ItemProperty -Path $RegKey -ErrorAction SilentlyContinue
-$replaceMode = ($cfg.Mode -eq 'replace')
+$replaceMode = ($cfg.Mode -eq 'replace' -and $Preset -notin @('fx','fxpreview'))
 $toSubfolder = ($cfg.OutDir -eq 'sub')
 $alwaysWait = ($cfg.Window -eq 'wait')
 $beepAtEnd = ($cfg.Beep -eq 'on')
@@ -436,9 +436,248 @@ if ($Preset -like 'trim*') {
 # Описание операции: InArgs — до -i, Args — после; Ext — расширение результата (пусто — как у
 # исходника); Suffix — приписка к имени в режиме копии; Replace — можно ли заменять исходник;
 # Pass1 — аргументы первого прохода (для сжатия до размера)
+# Monochrome dot screens. Quantize RGB into a shared intensity bit and three color
+# bits, then compare the shade with a spatial or animated threshold lattice.
+function Get-DotScreen([string]$id) {
+    $phase = '0'
+    $row = '0'
+    if ($id.EndsWith('2') -or $id -match '2[ab]$') { $row = 'mod(Y,2)' }
+    $levels = 4
+    if ($id -match '^t?8') { $levels = 8 }
+    if ($id -match '^t?16') { $levels = 16 }
+    # Fit the low (0/170) and high (85/255) RGB cubes by squared error.
+    # Brown replaces dark yellow in the original IBM palette.
+    $low = '4*gt(g(X,Y),85)+2*gt(r(X,Y),85)+gt(b(X,Y),85)'
+    $high = '4*gt(g(X,Y),170)+2*gt(r(X,Y),170)+gt(b(X,Y),170)'
+    $errorTerms = foreach ($c in 'r','g','b') {
+        $v = "$c(X,Y)"
+        "min($v^2,($v-170)^2)-min(($v-85)^2,($v-255)^2)"
+    }
+    $bright = 'gt(' + ($errorTerms -join '+') + ',0)'
+    $brown = 'lt((r(X,Y)-170)^2+(g(X,Y)-85)^2+b(X,Y)^2,1024)'
+    $code = "if($brown,6,if($bright,$high,$low))"
+    if ($levels -eq 16) { $code = "if($brown,12,if($bright,2*($high)+1,2*($low)))" }
+    if ($levels -eq 4) {
+        $code = "floor(($code)/2)"
+        if ($id.StartsWith('t')) {
+            $test = 'gt(ld(0),mod(N+X+' + $row + ',3))'
+        } elseif ($id.EndsWith('a')) {
+            $test = 'if(eq(ld(0),3),1,if(eq(ld(0),0),0,mod(X+ld(0)+' + $row + ',2)))'
+        } else {
+            $test = 'gt(if(eq(ld(0),3),4,ld(0)),mod(3*X+2*' + $row + ',4))'
+        }
+    } else {
+        if ($id.StartsWith('t')) { $phase = "mod(N,2)*$($levels/2)" }
+        $stride = if ($levels -eq 16) { 7 } else { 5 }
+        $test = "gt(ld(0),mod($stride*X+3*$row+$phase,$($levels-1)))"
+    }
+    return "format=gbrp,geq=g='st(0,$code);255*$test':r=0:b=0:i=nearest,extractplanes=g"
+}
+
+function Get-EffectJob($j, [string]$src, [string]$srcExt, [string]$id) {
+    $movie = $videoExt -contains $srcExt
+    $preview = $Preset -eq 'fxpreview'
+    $main = Get-MainVideoIndex $src
+    if ($null -eq $main) { throw 'Нет видеопотока или изображения' }
+    $temporal = $id -in @('t4x1','t4x2','t8x2','t16x2')
+    if ($id -notmatch '^[a-z0-9]+$') { throw 'Неизвестный видеоэффект' }
+    if ($temporal -and !$movie) { throw 'Мерцающий растр доступен только для видео' }
+    $dots = $temporal -or $id -in @('4x1a','4x2a','4x1b','4x2b','8x2','16x2')
+    # Nominal columns, scan spacing, beam width, saturation, phosphor decay.
+    $color = @{
+        cga    = @(320,6,0.55,1.35,0.75)
+        ega    = @(640,4,0.44,1.20,0)
+        pal    = @(576,4,1.05,1.08,0.75)
+        vga    = @(1024,3,0.35,1.03,0)
+        vga2   = @(640,5,0.60,1.16,0)
+        fuzzy  = @(384,5,1.60,0.87,0)
+        grille = @(960,3,0.38,1.13,0)
+        arcade = @(384,5,0.65,1.60,0.7)
+        dos    = @(320,4,0.33,1.27,0)
+    }
+    # Shadow / highlight endpoints in sRGB, scan or cell height, persistence.
+    $mono = @{
+        ibm   = @('03170c','64ff83',4,0.965)
+        p7    = @('151811','d5ecff',3,0.98)
+        apple = @('081a09','b3ff4a',6,0.75)
+        trs   = @('101010','e5e5e5',5,0.7)
+        amber = @('210b03','ffb638',5,0.5)
+        paper = @('181817','fffce6',3,0.7)
+        white = @('030509','edf6ff',4,0)
+    }
+    $panel = @{
+        lcd     = @('252b45','b5c391',5,8)
+        eld     = @('291609','ffca49',3,0)
+        blue    = @('0c2885','c8f6ff',4,9)
+        plasma  = @('270809','ff6034',4,0)
+        lite    = @('394138','dbe3ba',4,5)
+        backlit = @('232841','effaff',4,4)
+        gameboy = @('0f380f','9bbc0f',6,3)
+    }
+    $crt = $color.ContainsKey($id) -or $mono.ContainsKey($id)
+    $flat = $panel.ContainsKey($id)
+    $f = @()
+    $decay = 0
+    $step = 4
+    $mask = 'triad'
+    if ($color.ContainsKey($id)) {
+        $cols,$step,$sigma,$sat,$decay = $color[$id]
+        if ($id -in @('pal','arcade')) { $mask = 'slot' }
+        if ($id -eq 'grille') { $mask = 'grille' }
+        $f += "scale='min(iw,$cols)':-2:flags=area"
+        if ($id -in @('dos','cga','ega')) {
+            $q = if ($id -eq 'ega') { 51 } else { 85 }
+            $expr = "round(val/$q)*$q"
+            $f += "format=gbrp,lutrgb=r='$expr':g='$expr':b='$expr'"
+        }
+        $f += "eq=saturation=$(Format-Num $sat):contrast=1.09:brightness=0.025"
+        if ($id -eq 'pal') { $f += 'chromashift=cbh=3:crh=-2' }
+    } elseif ($crt -or $flat) {
+        if ($flat) {
+            $lo,$hi,$step,$latency = $panel[$id]
+            $cell = if ($id -eq 'blue') { 6 } else { $step }
+            $gridWidth = if ($id -eq 'plasma') { 'min(640,iw/4)' } elseif ($id -eq 'gameboy') { 'min(160,iw/6)' } else { "iw/$cell" }
+            $gridHeight = if ($id -eq 'plasma') { 'min(400,ih/4)' } elseif ($id -eq 'gameboy') { 'min(144,ih/6)' } else { "ih/$step" }
+            $f += "scale='max(2,trunc($gridWidth))':'max(2,trunc($gridHeight))':flags=area"
+            if ($id -eq 'lcd') { $f += 'negate' }
+            if ($id -eq 'gameboy') { $f += "format=gray,lut=y='round(val/85)*85'" }
+            if ($movie -and $latency) { $f += "tmix=frames=$latency" }
+            if ($id -eq 'eld') { $decay = 0.93 }
+            if ($id -eq 'plasma') { $decay = 0.5 }
+        } else {
+            $lo,$hi,$step,$decay = $mono[$id]
+            $sigma = if ($id -eq 'trs') { 1.4 } else { 0.55 }
+            $f += "scale='min(iw,640)':-2:flags=area"
+        }
+        if (!$flat) { $f += 'format=gray,format=gbrp' }
+        $lut = foreach ($k in 0..2) {
+            $low = [Convert]::ToInt32($lo.Substring(2*$k,2),16)
+            $high = [Convert]::ToInt32($hi.Substring(2*$k,2),16)
+            'rgb'[$k].ToString() + "='$low+val*($high-$low)/255'"
+        }
+        $tint = 'format=gray,format=gbrp,lutrgb=' + ($lut -join ':')
+        if ($flat) { $f += $tint }
+    } elseif ($dots) {
+        $f += "scale='min(iw,640)':-2:flags=area"
+        $f += Get-DotScreen $id
+    } else {
+        switch ($id) {
+            'pixel' { $f += "scale='max(2,iw/10)':'max(2,ih/10)':flags=area" }
+            'film'  { $f += "hue=s=0.15,eq=contrast=1.13:brightness='0.022*sin(n*3)':eval=frame,colorbalance=rs=0.07:bs=-0.08:rm=0.09:bm=-0.12,noise=alls=15:allf=t+u,vignette=PI/4" }
+            'cam90' { $f += "scale='min(iw,640)':-2:flags=area,eq=contrast=1.16:saturation=1.32,colorbalance=rm=0.055:bm=-0.06,unsharp=5:5:1.1,noise=alls=8:allf=t" }
+            'vhs'   { $f += "scale='min(iw,480)':-2:flags=area,format=yuv444p,geq=lum='lum(X+1.6*sin(Y*0.17+N)+8*gt(Y,H*0.94)*sin(Y+N),Y)':cb='cb(X+4,Y)':cr='cr(X-3,Y)',gblur=sigma=1.1:sigmaV=0.3,noise=alls=18:allf=t+u" }
+            'glitch'{ $f += "format=gbrp,rgbashift=rh=6:bh=-5,shufflepixels=mode=horizontal:w=19:h=8:seed=73:enable='lt(mod(n,17),2)',noise=alls=7:allf=t" }
+            default { throw 'Неизвестный видеоэффект' }
+        }
+    }
+    if ($movie -and $decay) {
+        if ($id -eq 'p7') {
+            # Yellow-green long persistence under the fresh blue-white beam.
+            $f += 'format=gbrp,lagfun=decay=0.98:planes=5,tmix=frames=5:planes=5'
+        } else { $f += "format=gbrp,lagfun=decay=$(Format-Num $decay)" }
+    }
+
+    # Resolve display geometry once, including anamorphic and rotated sources.
+    $meta = ((& $FFprobe -v error -select_streams $main -show_entries 'stream=width,height,sample_aspect_ratio:stream_side_data=rotation' -of json $src 2>$null) -join '') | ConvertFrom-Json
+    $s = $meta.streams[0]
+    $w = [double]$s.width
+    $h = [double]$s.height
+    if ($w -lt 1 -or $h -lt 1) { throw 'Нет видеопотока или изображения' }
+    if ($s.sample_aspect_ratio -match '^([1-9]\d*):([1-9]\d*)$') { $w *= [double]$Matches[1] / [double]$Matches[2] }
+    if (@($s.side_data_list | Where-Object { [int]$_.rotation % 180 }).Count) { $w,$h = $h,$w }
+    if ($movie) {
+        $w = [int](2 * [math]::Max(1.0,[math]::Round($w/2)))
+        $h = [int](2 * [math]::Max(1.0,[math]::Round($h/2)))
+    } else {
+        $w = [int][math]::Max(1.0,[math]::Round($w))
+        $h = [int]$h
+    }
+    $ratio = switch ($cfg.FxAspect) { '43' { 4/3 } '169' { 16/9 } default { 0 } }
+    $cw,$ch = $w,$h
+    if ($ratio) {
+        $unit = if ($cfg.FxAspect -eq '43') { 6 } else { 18 }
+        $ch = [int]($unit * [math]::Ceiling([math]::Max([double]$h,$w/$ratio)/$unit))
+        $cw = [int]($ch*$ratio)
+    }
+    if ([double]$cw*$ch -gt 67108864) { throw 'Слишком большой кадр для эффекта' }
+    $scale = "scale=$($w):$($h):flags="
+    if (!$movie) { $f += 'format=gbrp' }
+    $f += $scale + $(if ($flat -or $dots -or $id -in @('pixel','dos')) { 'neighbor' } else { 'bicubic' }) + ',setsar=1'
+    if ($flat) {
+        $f += "drawgrid=w=$($cell):h=$($step):t=1:c=black@0.31"
+        if ($latency) { $f += 'noise=alls=6:allf=u' }
+    }
+    if ($crt) {
+        $f += "gblur=sigma=$(Format-Num $sigma)"
+        if ($color.ContainsKey($id)) {
+            # Three procedural phosphor layouts. No external textures.
+            $shift = switch ($mask) {
+                'triad' { 'mod(floor(Y/2),2)' }
+                'slot'  { 'mod(floor(Y/5),2)' }
+                default { '0' }
+            }
+            $channels = foreach ($k in 0..2) {
+                $c = 'rgb'[$k]
+                "$c='$c(X,Y)*(0.86+0.4*eq(mod(X+$shift,3),$k))'"
+            }
+            $f += 'format=gbrp,geq=i=nearest:' + ($channels -join ':')
+            if ($mask -eq 'slot') { $f += 'drawgrid=w=3:h=5:t=1:c=black@0.15' }
+        }
+        # The blurred bright layer spills over scan lines and adds halation.
+        $f += "format=gbrp,split[beam][light];[light]gblur=sigma=3.4[halo];[beam]drawgrid=w=0:h=$($step):t=1:c=black@0.39,format=gbrp[lines];[lines][halo]blend=all_mode=screen:all_opacity=0.25,format=gbrp"
+        $f += 'vignette=PI/6'
+        if ($mono.ContainsKey($id)) {
+            if ($id -eq 'p7' -and $movie) { $f += 'format=gbrp,lutrgb=r=val*0.86:g=val*0.96:b=val' }
+            else { $f += $tint }
+        }
+    }
+    if ($cfg.FxCurve -eq 'high' -or ($crt -and $cfg.FxCurve -ne 'off')) {
+        $bend = if ($cfg.FxCurve -eq 'high') { '0.19' } else { '0.065' }
+        $f += "lenscorrection=k1=$($bend):i=bilinear"
+        if ($crt) {
+            # A second curved aperture and a dark lip around the glass.
+            $f += "drawbox=x=0:y=0:w=iw:h=ih:c=black@0.8:t=2,lenscorrection=k1=0.018:i=bilinear"
+        }
+    }
+    $graph = $f -join ','
+    if ($cfg.FxStrength -in @('25','50','75')) {
+        $mix = Format-Num ([int]$cfg.FxStrength / 100)
+        $graph = "split[raw][work];[raw]$($scale)bicubic,setsar=1,format=gbrp[base];[work]$graph,format=gbrp[fx];[fx][base]blend=all_opacity=$mix"
+    }
+    if ($ratio) { $graph += ",format=gbrp,pad=$($cw):$($ch):(ow-iw)/2:(oh-ih)/2:black" }
+    $j.Replace = $false
+    $j.Suffix = "(FX $id)"
+    $j.Args = @('-map',"0:$main",'-vf',$graph)
+    if ($movie -and !$preview) {
+        $quality = switch ($cfg.FxQuality) { 'fine' { 15 } 'fast' { 23 } default { 18 } }
+        $speed = if ($cfg.FxQuality -eq 'fast') { 'veryfast' } else { 'medium' }
+        $j.Ext = 'mp4'
+        $j.Args += @('-map','0:a?') + (Get-VideoArgs $quality $speed) + (Get-KeepAudioArgs $src)
+    } else {
+        $j.Ext = 'png'
+        if ($preview) {
+            $j.Suffix = "(FX preview $id)"
+            if ($movie) {
+                $seek = [math]::Min(30.0,(Get-OutputDuration $src) * 0.3)
+                if ($seek -gt 1) { $j.InArgs = @('-ss',(Format-Num ($seek-1))) }
+                if ($seek -gt 0) {
+                    $fps = Get-Fps $src
+                    if ($fps -gt 0 -and $fps*$seek -ge 1) {
+                        $j.Args += @('-ss',(Format-Num ([math]::Min($seek,1.0))))
+                    }
+                }
+            }
+        }
+        $j.Args += @('-an','-frames:v','1','-update','1','-pix_fmt','rgb24')
+    }
+    return $j
+}
+
+
 function Get-Job([string]$src, [string]$srcExt) {
     $j = @{ InArgs = @(); Args = @(); Ext = ''; Suffix = ''; Replace = $true; Pass1 = $null; Note = ''; Custom = ''; OutLabel = '' }
     if ($Preset -like 'trim*' -and $null -ne $trimStart -and $trimStart -ge (Get-Duration $src)) { throw 'Начало обрезки за пределами файла' }
+    if ($Preset -in @('fx','fxpreview')) { return Get-EffectJob $j $src $srcExt $Value }
     switch ($Preset) {
         'hq'       { $j = Get-HqJob $j $src }
         'lrotate' {
@@ -1694,6 +1933,9 @@ foreach ($src in $Files) {
             } catch { Write-Warning "Оригинал сохранён здесь: $saved"; $failed += $src; continue }
         } else { Publish-Output $out }
         $ok++
+        if ($Preset -eq 'fxpreview' -and !$NoPause) {
+            try { Invoke-Item -LiteralPath $final -ErrorAction Stop } catch { Write-Warning $final }
+        }
     } catch {
         Write-Host "$src — $($_.Exception.Message)" -ForegroundColor Red
         $failed += $src

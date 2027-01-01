@@ -287,6 +287,66 @@ body += [
 body += settings + ['\tseparator()']
 for sec in (video, audio, image):
     body += render(sec, '\t')
+# Stable IDs are the interface between both localized menus and Get-EffectJob.
+effects = [
+    ('Цветные ЭЛТ', [
+        ('cga', 'ЭЛТ CGA ×2'), ('ega', 'ЭЛТ EGA Hi'), ('pal', 'Телевизор PAL'),
+        ('vga', 'ЭЛТ VGA Hi'), ('vga2', 'ЭЛТ VGA ×2'), ('fuzzy', 'Мягкий фокус'),
+        ('grille', 'Апертурная решётка'), ('arcade', 'Аркадный автомат'), ('dos', 'Монитор MS-DOS')]),
+    ('Монохромные ЭЛТ', [
+        ('ibm', 'Зелёный IBM 5151'), ('p7', 'Выцветший люминофор P7'), ('apple', 'Зелёный Apple II'),
+        ('trs', 'Чёрно-белый ТВ TRS-80'), ('amber', 'Янтарный CGA'), ('paper', 'Бумажно-белый EGA'),
+        ('white', 'Белый люминофор')]),
+    ('Плоские экраны', [
+        ('lcd', 'Инверсный ЖК CGA'), ('eld', 'Электролюминесцентный EGA'),
+        ('blue', 'Синий ЖК широкоформатный'), ('plasma', 'Плазма 640×400'),
+        ('lite', 'Светлый ЖК'), ('backlit', 'Белая подсветка ЖК'), ('gameboy', 'Game Boy')]),
+    ('Растр RGBI', [(code, code) for code in ('4x1a','4x2a','4x1b','4x2b','8x2','16x2')]),
+    ('Растр RGBI с мерцанием', [(code, code) for code in ('t4x1','t4x2','t8x2','t16x2')]),
+    ('Камеры и стилизация', [
+        ('vhs', 'Видеокассета VHS'), ('film', 'Старая киноплёнка'), ('cam90', 'Камера 90-х'),
+        ('pixel', 'Пикселизация'), ('glitch', 'Цифровой глитч')]),
+]
+
+
+def effect_groups(preset):
+    groups = []
+    for title, entries in effects:
+        flashing = entries[0][0] == 't4x1'
+        tip = 'Быстрое мерцание — избегай при светочувствительности' if flashing else ''
+        groups.append(menu(title, [item(label, preset, code, tip=tip) for code, label in entries],
+                           find='ff_video' if flashing else '', tip=tip))
+    return groups
+
+
+def effect_options(title, key, choices, find=''):
+    lines = ["\t\tmenu(mode='multiple'" + (f" find={find}" if find else "") + " title='" + title + "')", '\t\t{']
+    current = f"reg.get(ff_key, '{key}')"
+    for index, (value, label) in enumerate(choices):
+        test = f"{current} == '{value}'"
+        if index == 0:
+            test = ' and '.join(f"{current} != '{v}'" for v, _ in choices[1:])
+        lines += [f"\t\t\titem(mode='multiple' title='{label}' checked=if({test}, true, false)",
+                  f"\t\t\t\tcmd=reg.set(ff_key, '{key}', '{value}', reg.sz))"]
+    return lines + ['\t\t}']
+
+
+# Use a neutral label for batches because sel.file.ext describes only one file.
+is_photo = "str.contains('|'+ff_image+'|', '|.'+str.lower(str.trimstart(sel.file.ext, '.'))+'|')"
+fx_title = "if(sel.count>1, 'Эффекты', if(" + is_photo + ", 'Фотоэффекты', 'Видеоэффекты'))"
+fx = menu('FX_TITLE', [
+    menu('Предпросмотр', effect_groups('fxpreview'), where='sel.count==1',
+         tip='Сохранить и открыть результат в PNG'), SEP,
+    *effect_groups('fx'), SEP,
+], find="ff_video+'|'+ff_image", tip='Всегда создаётся копия — видео MP4 или картинка PNG')
+body += [line.replace("'FX_TITLE'", fx_title) for line in render(fx, '\t')[:-1]]
+body += effect_options('Интенсивность', 'FxStrength', [('100','100%'),('75','75%'),('50','50%'),('25','25%')])
+body += effect_options('Изгиб экрана', 'FxCurve', [('auto','По профилю'),('off','Без изгиба'),('high','Сильный')])
+body += effect_options('Формат кадра', 'FxAspect', [('auto','Как у исходника'),('43','4:3'),('169','16:9')])
+body += effect_options('Качество видео', 'FxQuality', [('normal','Обычное'),('fine','Высокое'),('fast','Быстрое')], find='ff_video')
+body += ['\t}']
+
+
 body += ['\tseparator()', '\t// Info']
 pair = menu('Видео + музыка', [
     item('Заменить звук музыкой', 'addaudio', 'replace', tip='Звук видео заменяется выбранным файлом; короткая музыка повторяется по кругу'),

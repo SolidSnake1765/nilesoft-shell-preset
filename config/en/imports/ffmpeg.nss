@@ -560,6 +560,248 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 			tip='In alphabetical order, 1920×1080. Asks how many seconds to show each'
 			cmd='powershell.exe' args='@ff_run -Preset slideshow @sel(true," ")')
 	}
+	menu(mode='multiple' find=ff_video+'|'+ff_image title=if(sel.count>1, 'Effects', if(str.contains('|'+ff_image+'|', '|.'+str.lower(str.trimstart(sel.file.ext, '.'))+'|'), 'Photo effects', 'Video effects')) tip='Always saves a copy — MP4 video or PNG image')
+	{
+		menu(mode='multiple' where=sel.count==1 title='Preview' tip='Save and open the result as a PNG')
+		{
+			menu(mode='multiple' title='Color CRTs')
+			{
+				item(mode='multiple' title='CGA CRT ×2'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value cga @sel(true," ")')
+				item(mode='multiple' title='EGA Hi CRT'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value ega @sel(true," ")')
+				item(mode='multiple' title='PAL TV'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value pal @sel(true," ")')
+				item(mode='multiple' title='VGA Hi CRT'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value vga @sel(true," ")')
+				item(mode='multiple' title='VGA CRT ×2'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value vga2 @sel(true," ")')
+				item(mode='multiple' title='Soft focus'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value fuzzy @sel(true," ")')
+				item(mode='multiple' title='Aperture grille'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value grille @sel(true," ")')
+				item(mode='multiple' title='Arcade cabinet'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value arcade @sel(true," ")')
+				item(mode='multiple' title='MS-DOS monitor'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value dos @sel(true," ")')
+			}
+			menu(mode='multiple' title='Monochrome CRTs')
+			{
+				item(mode='multiple' title='Green IBM 5151'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value ibm @sel(true," ")')
+				item(mode='multiple' title='Worn P7 phosphor'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value p7 @sel(true," ")')
+				item(mode='multiple' title='Green Apple II'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value apple @sel(true," ")')
+				item(mode='multiple' title='Black and white TRS-80 TV'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value trs @sel(true," ")')
+				item(mode='multiple' title='Amber CGA'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value amber @sel(true," ")')
+				item(mode='multiple' title='Paper white EGA'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value paper @sel(true," ")')
+				item(mode='multiple' title='White phosphor'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value white @sel(true," ")')
+			}
+			menu(mode='multiple' title='Flat panels')
+			{
+				item(mode='multiple' title='Inverted CGA LCD'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value lcd @sel(true," ")')
+				item(mode='multiple' title='Electroluminescent EGA'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value eld @sel(true," ")')
+				item(mode='multiple' title='Wide blue LCD'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value blue @sel(true," ")')
+				item(mode='multiple' title='Plasma 640×400'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value plasma @sel(true," ")')
+				item(mode='multiple' title='Light LCD'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value lite @sel(true," ")')
+				item(mode='multiple' title='White backlit LCD'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value backlit @sel(true," ")')
+				item(mode='multiple' title='Game Boy'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value gameboy @sel(true," ")')
+			}
+			menu(mode='multiple' title='RGBI dithering')
+			{
+				item(mode='multiple' title='4x1a'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 4x1a @sel(true," ")')
+				item(mode='multiple' title='4x2a'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 4x2a @sel(true," ")')
+				item(mode='multiple' title='4x1b'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 4x1b @sel(true," ")')
+				item(mode='multiple' title='4x2b'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 4x2b @sel(true," ")')
+				item(mode='multiple' title='8x2'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 8x2 @sel(true," ")')
+				item(mode='multiple' title='16x2'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value 16x2 @sel(true," ")')
+			}
+			menu(mode='multiple' find=ff_video title='RGBI dithering with flicker' tip='Rapid flicker — avoid if sensitive to flashing images')
+			{
+				item(mode='multiple' title='t4x1'
+					tip='Rapid flicker — avoid if sensitive to flashing images'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value t4x1 @sel(true," ")')
+				item(mode='multiple' title='t4x2'
+					tip='Rapid flicker — avoid if sensitive to flashing images'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value t4x2 @sel(true," ")')
+				item(mode='multiple' title='t8x2'
+					tip='Rapid flicker — avoid if sensitive to flashing images'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value t8x2 @sel(true," ")')
+				item(mode='multiple' title='t16x2'
+					tip='Rapid flicker — avoid if sensitive to flashing images'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value t16x2 @sel(true," ")')
+			}
+			menu(mode='multiple' title='Cameras and styles')
+			{
+				item(mode='multiple' title='VHS tape'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value vhs @sel(true," ")')
+				item(mode='multiple' title='Vintage film'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value film @sel(true," ")')
+				item(mode='multiple' title='90s camcorder'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value cam90 @sel(true," ")')
+				item(mode='multiple' title='Pixelation'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value pixel @sel(true," ")')
+				item(mode='multiple' title='Digital glitch'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value glitch @sel(true," ")')
+			}
+		}
+		separator()
+		menu(mode='multiple' title='Color CRTs')
+		{
+			item(mode='multiple' title='CGA CRT ×2'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value cga @sel(true," ")')
+			item(mode='multiple' title='EGA Hi CRT'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value ega @sel(true," ")')
+			item(mode='multiple' title='PAL TV'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value pal @sel(true," ")')
+			item(mode='multiple' title='VGA Hi CRT'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value vga @sel(true," ")')
+			item(mode='multiple' title='VGA CRT ×2'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value vga2 @sel(true," ")')
+			item(mode='multiple' title='Soft focus'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value fuzzy @sel(true," ")')
+			item(mode='multiple' title='Aperture grille'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value grille @sel(true," ")')
+			item(mode='multiple' title='Arcade cabinet'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value arcade @sel(true," ")')
+			item(mode='multiple' title='MS-DOS monitor'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value dos @sel(true," ")')
+		}
+		menu(mode='multiple' title='Monochrome CRTs')
+		{
+			item(mode='multiple' title='Green IBM 5151'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value ibm @sel(true," ")')
+			item(mode='multiple' title='Worn P7 phosphor'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value p7 @sel(true," ")')
+			item(mode='multiple' title='Green Apple II'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value apple @sel(true," ")')
+			item(mode='multiple' title='Black and white TRS-80 TV'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value trs @sel(true," ")')
+			item(mode='multiple' title='Amber CGA'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value amber @sel(true," ")')
+			item(mode='multiple' title='Paper white EGA'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value paper @sel(true," ")')
+			item(mode='multiple' title='White phosphor'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value white @sel(true," ")')
+		}
+		menu(mode='multiple' title='Flat panels')
+		{
+			item(mode='multiple' title='Inverted CGA LCD'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value lcd @sel(true," ")')
+			item(mode='multiple' title='Electroluminescent EGA'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value eld @sel(true," ")')
+			item(mode='multiple' title='Wide blue LCD'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value blue @sel(true," ")')
+			item(mode='multiple' title='Plasma 640×400'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value plasma @sel(true," ")')
+			item(mode='multiple' title='Light LCD'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value lite @sel(true," ")')
+			item(mode='multiple' title='White backlit LCD'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value backlit @sel(true," ")')
+			item(mode='multiple' title='Game Boy'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value gameboy @sel(true," ")')
+		}
+		menu(mode='multiple' title='RGBI dithering')
+		{
+			item(mode='multiple' title='4x1a'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 4x1a @sel(true," ")')
+			item(mode='multiple' title='4x2a'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 4x2a @sel(true," ")')
+			item(mode='multiple' title='4x1b'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 4x1b @sel(true," ")')
+			item(mode='multiple' title='4x2b'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 4x2b @sel(true," ")')
+			item(mode='multiple' title='8x2'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 8x2 @sel(true," ")')
+			item(mode='multiple' title='16x2'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value 16x2 @sel(true," ")')
+		}
+		menu(mode='multiple' find=ff_video title='RGBI dithering with flicker' tip='Rapid flicker — avoid if sensitive to flashing images')
+		{
+			item(mode='multiple' title='t4x1'
+				tip='Rapid flicker — avoid if sensitive to flashing images'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value t4x1 @sel(true," ")')
+			item(mode='multiple' title='t4x2'
+				tip='Rapid flicker — avoid if sensitive to flashing images'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value t4x2 @sel(true," ")')
+			item(mode='multiple' title='t8x2'
+				tip='Rapid flicker — avoid if sensitive to flashing images'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value t8x2 @sel(true," ")')
+			item(mode='multiple' title='t16x2'
+				tip='Rapid flicker — avoid if sensitive to flashing images'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value t16x2 @sel(true," ")')
+		}
+		menu(mode='multiple' title='Cameras and styles')
+		{
+			item(mode='multiple' title='VHS tape'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value vhs @sel(true," ")')
+			item(mode='multiple' title='Vintage film'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value film @sel(true," ")')
+			item(mode='multiple' title='90s camcorder'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value cam90 @sel(true," ")')
+			item(mode='multiple' title='Pixelation'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value pixel @sel(true," ")')
+			item(mode='multiple' title='Digital glitch'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value glitch @sel(true," ")')
+		}
+		separator()
+		menu(mode='multiple' title='Intensity')
+		{
+			item(mode='multiple' title='100%' checked=if(reg.get(ff_key, 'FxStrength') != '75' and reg.get(ff_key, 'FxStrength') != '50' and reg.get(ff_key, 'FxStrength') != '25', true, false)
+				cmd=reg.set(ff_key, 'FxStrength', '100', reg.sz))
+			item(mode='multiple' title='75%' checked=if(reg.get(ff_key, 'FxStrength') == '75', true, false)
+				cmd=reg.set(ff_key, 'FxStrength', '75', reg.sz))
+			item(mode='multiple' title='50%' checked=if(reg.get(ff_key, 'FxStrength') == '50', true, false)
+				cmd=reg.set(ff_key, 'FxStrength', '50', reg.sz))
+			item(mode='multiple' title='25%' checked=if(reg.get(ff_key, 'FxStrength') == '25', true, false)
+				cmd=reg.set(ff_key, 'FxStrength', '25', reg.sz))
+		}
+		menu(mode='multiple' title='Screen curvature')
+		{
+			item(mode='multiple' title='Profile default' checked=if(reg.get(ff_key, 'FxCurve') != 'off' and reg.get(ff_key, 'FxCurve') != 'high', true, false)
+				cmd=reg.set(ff_key, 'FxCurve', 'auto', reg.sz))
+			item(mode='multiple' title='Flat' checked=if(reg.get(ff_key, 'FxCurve') == 'off', true, false)
+				cmd=reg.set(ff_key, 'FxCurve', 'off', reg.sz))
+			item(mode='multiple' title='Strong' checked=if(reg.get(ff_key, 'FxCurve') == 'high', true, false)
+				cmd=reg.set(ff_key, 'FxCurve', 'high', reg.sz))
+		}
+		menu(mode='multiple' title='Aspect ratio')
+		{
+			item(mode='multiple' title='Match source' checked=if(reg.get(ff_key, 'FxAspect') != '43' and reg.get(ff_key, 'FxAspect') != '169', true, false)
+				cmd=reg.set(ff_key, 'FxAspect', 'auto', reg.sz))
+			item(mode='multiple' title='4:3' checked=if(reg.get(ff_key, 'FxAspect') == '43', true, false)
+				cmd=reg.set(ff_key, 'FxAspect', '43', reg.sz))
+			item(mode='multiple' title='16:9' checked=if(reg.get(ff_key, 'FxAspect') == '169', true, false)
+				cmd=reg.set(ff_key, 'FxAspect', '169', reg.sz))
+		}
+		menu(mode='multiple' find=ff_video title='Video quality')
+		{
+			item(mode='multiple' title='Standard' checked=if(reg.get(ff_key, 'FxQuality') != 'fine' and reg.get(ff_key, 'FxQuality') != 'fast', true, false)
+				cmd=reg.set(ff_key, 'FxQuality', 'normal', reg.sz))
+			item(mode='multiple' title='High' checked=if(reg.get(ff_key, 'FxQuality') == 'fine', true, false)
+				cmd=reg.set(ff_key, 'FxQuality', 'fine', reg.sz))
+			item(mode='multiple' title='Fast' checked=if(reg.get(ff_key, 'FxQuality') == 'fast', true, false)
+				cmd=reg.set(ff_key, 'FxQuality', 'fast', reg.sz))
+		}
+	}
 	separator()
 	// Info
 	menu(mode='multiple' where=sel.count==2 title='Video + music' tip='Select one video and one audio file')
