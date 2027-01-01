@@ -15,6 +15,222 @@ How to make the menu yours: [README.en.md](README.en.md#make-it-yours).
 ### FFmpeg
 *(needs FFmpeg; on video, audio and images; works on several selected files at once)*
 
+#### All FFmpeg menu items
+
+Expand a section to see the path from **FFmpeg** on the left and the commands in menu order on the right. Repeated entries show where to find the same effect for both preview and export. Notes in parentheses apply to a branch or an individual command.
+
+The menu is called **Photo effects** for one image, **Video effects** for one video and **Effects** for multiple files. **RGBI dithering with flicker** uses rapid flashes. Avoid these profiles if you are sensitive to flashing images.
+
+<details>
+<summary><b>Processing mode and settings</b> (7)</summary>
+
+| Menu path | Commands and options |
+|---|---|
+| Main FFmpeg menu | Mode: copy / Mode: replace |
+| Settings | Save copies to the “FFmpeg” subfolder<br>Encode video on the graphics card *(supported GPU)*<br>Always wait for Enter at the end<br>Beep when done<br>Show the result in Explorer<br>Check graphics card |
+
+</details>
+
+<details>
+<summary><b>Video · MP4, AV1, HDR to SDR, compression and size limits</b> (42)</summary>
+
+**FFmpeg → AV1** offers MP4, MKV and WebM with three quality profiles. Check player compatibility with a ten-second MP4 sample.
+
+**FFmpeg → HDR → SDR** adapts PQ and HLG video for SDR displays. Preview one of three profiles in PNG and save a separate BT.709 MP4.
+
+| Menu path | Commands and options |
+|---|---|
+| To MP4 without quality loss | Automatic (for Telegram)<br>H.264 on the CPU<br>H.264 on the graphics card *(supported GPU)*<br>H.265 on the CPU<br>H.265 on the graphics card *(supported GPU)* |
+| AV1 → MP4 sample · 10 seconds *(one file)* | Balanced quality and size<br>High quality<br>Compact file |
+| AV1 → MP4 · AAC | Balanced quality and size<br>High quality<br>Compact file |
+| AV1 → MKV · original audio | Balanced quality and size<br>High quality<br>Compact file |
+| AV1 → WebM · Opus | Balanced quality and size<br>High quality<br>Compact file |
+| HDR → SDR → Preview *(one file)* | Balanced · Mobius<br>Cinema · Hable<br>Bright · Reinhard |
+| HDR → SDR | Balanced · Mobius<br>Cinema · Hable<br>Bright · Reinhard |
+| Compress | H.264 (plays everywhere)<br>H.265 (even smaller, slower)<br>On the graphics card (H.265, fast) *(supported GPU)* |
+| Fit into a size limit → Discord — 20 MB | Auto - balanced<br>Smooth - 60 fps<br>Sharp - 30 fps<br>Auto, H.265 - better quality |
+| Fit into a size limit → Discord — 10 MB (old limit) | Auto - balanced<br>Smooth - 60 fps<br>Sharp - 30 fps<br>Auto, H.265 - better quality |
+| Fit into a size limit → Catbox — 200 MB | Auto - balanced<br>Smooth - 60 fps<br>Sharp - 30 fps<br>Auto, H.265 - better quality |
+| Fit into a size limit → Custom size… | Auto - balanced<br>Smooth - 60 fps<br>Sharp - 30 fps<br>Auto, H.265 - better quality |
+
+</details>
+
+<details>
+<summary><b>Video · size, trimming, speed, rotation and enhancement</b> (26)</summary>
+
+| Menu path | Commands and options |
+|---|---|
+| Downscale | To 1080p<br>To 720p<br>To 480p |
+| Trim | Fast, without re-encoding…<br>Exact, with re-encoding… |
+| Speed | 0.5×<br>0.75×<br>1.25×<br>1.5×<br>2× |
+| Frame rate | 30 fps<br>60 fps |
+| Rotate → Instantly, without re-encoding *(.mp4, .mov, .m4v)* | 90° clockwise<br>90° counterclockwise<br>180° |
+| Rotate | 90° clockwise<br>90° counterclockwise<br>180°<br>Flip horizontally<br>Flip vertically |
+| Enhance | Stabilize (remove shake)<br>Denoise<br>Sharpen<br>Remove black bars<br>Deinterlace (remove combing)<br>Smooth 60 fps (frame interpolation) |
+
+</details>
+
+<details>
+<summary><b>Video · containers, panoramic video, montage, scenes and subtitles</b> (11)</summary>
+
+**FFmpeg → Smart montage…** combines multiple videos. Arrange clips, choose transitions and review each cut before exporting.
+
+**FFmpeg → Split by scene…** detects hard cuts in a single video. Review the frames before and after each cut, remove unwanted boundaries and save clips to a new folder.
+
+**FFmpeg → Panoramic video…** lets you drag to frame a view and export a flat MP4 or PNG from 360° or 180° footage.
+
+| Menu path | Commands and options |
+|---|---|
+| Remux without re-encoding | To MP4<br>To MKV |
+| Main FFmpeg menu | Panoramic video… *(one file)*<br>Smart montage… *(multiple files)*<br>Join the selected into one file *(multiple files)*<br>Split by scene… *(one file)*<br>Split into parts…<br>Strip metadata (GPS, camera, dates) |
+| Subtitles | Extract all to separate files<br>Add the file next to the video<br>Burn into the picture |
+
+</details>
+
+<details>
+<summary><b>Video · audio extraction, tracks, volume and effects</b> (51)</summary>
+
+| Menu path | Commands and options |
+|---|---|
+| Audio → Extract | MP3 (320 kbps)<br>M4A (AAC 256 kbps)<br>AAC (256 kbps)<br>OPUS (160 kbps)<br>OGG (Vorbis)<br>FLAC (lossless)<br>WAV<br>AIFF<br>As is, without re-encoding (MKA) |
+| Audio | Remove audio<br>Pick audio tracks… |
+| Audio → Effects → Audio preview… *(one file)* → Voice and speech | Podcast<br>Speech clarity<br>De-esser<br>Night mode |
+| Audio → Effects → Audio preview… *(one file)* → Tone | Deep bass<br>Warm tone<br>Air<br>Punch |
+| Audio → Effects → Audio preview… *(one file)* → Stereo and space | Wide stereo<br>Mono to stereo<br>Headphone crossfeed<br>8D panning |
+| Audio → Effects → Audio preview… *(one file)* → Sound design | Telephone<br>Vintage radio<br>Robot<br>8-bit sound |
+| Audio → Effects → Voice and speech | Podcast<br>Speech clarity<br>De-esser<br>Night mode |
+| Audio → Effects → Tone | Deep bass<br>Warm tone<br>Air<br>Punch |
+| Audio → Effects → Stereo and space | Wide stereo<br>Mono to stereo<br>Headphone crossfeed<br>8D panning |
+| Audio → Effects → Sound design | Telephone<br>Vintage radio<br>Robot<br>8-bit sound |
+| Audio | Clean up voice noise |
+| Audio → Louder | +3 dB<br>+6 dB<br>+10 dB |
+| Audio → Quieter | -3 dB<br>-6 dB<br>-10 dB |
+| Audio | Normalize loudness |
+
+</details>
+
+<details>
+<summary><b>Make from video · GIFs, frames, vertical video and other formats</b> (12)</summary>
+
+| Menu path | Commands and options |
+|---|---|
+| Make from video → GIF | Small (320 px, 10 fps, 64 colors)<br>Medium (400 px, 12 fps)<br>High quality (480 px, 15 fps) |
+| Make from video | Telegram sticker (WEBM)<br>Square 1:1 (Instagram, avatars)<br>Boomerang (forward and back)<br>Vertical 9:16 (Shorts, TikTok, Reels)<br>Frame from the middle (JPG)<br>Thumbnail grid 4×4 (JPG)<br>Reverse<br>Frames every N seconds to a folder…<br>Teaser (6 clips of 2 s) |
+
+</details>
+
+<details>
+<summary><b>Audio files · conversion, volume and silence</b> (16)</summary>
+
+| Menu path | Commands and options |
+|---|---|
+| Convert | To MP3 (320 kbps) *(except .mp3)*<br>To MP3 (VBR, about 190 kbps)<br>To M4A (AAC 256 kbps) *(except .m4a)*<br>To OPUS (160 kbps) *(except .opus)*<br>To OGG (Vorbis) *(except .ogg)*<br>To FLAC (lossless) *(except .flac)*<br>To WAV *(except .wav)*<br>To AIFF *(except .aiff)* |
+| Louder | +3 dB<br>+6 dB<br>+10 dB |
+| Quieter | -3 dB<br>-6 dB<br>-10 dB |
+| Main FFmpeg menu | Normalize loudness<br>Trim silence at start and end |
+
+</details>
+
+<details>
+<summary><b>Audio files · previews and effects</b> (36)</summary>
+
+**FFmpeg → Effects** for audio and **FFmpeg → Audio → Effects** for video include 16 profiles from speech processing to 8D panning. Preview up to 12 seconds as WAV for a single file.
+
+| Menu path | Commands and options |
+|---|---|
+| Effects → Audio preview… *(one file)* → Voice and speech | Podcast<br>Speech clarity<br>De-esser<br>Night mode |
+| Effects → Audio preview… *(one file)* → Tone | Deep bass<br>Warm tone<br>Air<br>Punch |
+| Effects → Audio preview… *(one file)* → Stereo and space | Wide stereo<br>Mono to stereo<br>Headphone crossfeed<br>8D panning |
+| Effects → Audio preview… *(one file)* → Sound design | Telephone<br>Vintage radio<br>Robot<br>8-bit sound |
+| Effects → Voice and speech | Podcast<br>Speech clarity<br>De-esser<br>Night mode |
+| Effects → Tone | Deep bass<br>Warm tone<br>Air<br>Punch |
+| Effects → Stereo and space | Wide stereo<br>Mono to stereo<br>Headphone crossfeed<br>8D panning |
+| Effects → Sound design | Telephone<br>Vintage radio<br>Robot<br>8-bit sound |
+| Effects | Fade in and out<br>Make mono<br>Slowed + reverb<br>Nightcore |
+
+</details>
+
+<details>
+<summary><b>Audio files · ringtone, editing, noise, video and spectrogram</b> (13)</summary>
+
+| Menu path | Commands and options |
+|---|---|
+| Main FFmpeg menu | iPhone ringtone (M4R, 30 s)<br>Trim… |
+| Speed | 0.5×<br>0.75×<br>1.25×<br>1.5×<br>2× |
+| Main FFmpeg menu | Join the selected into one file *(multiple files)*<br>Split into parts…<br>Clean up voice noise<br>Make a video (cover or waveform)<br>Spectrogram (PNG)<br>Strip metadata |
+
+</details>
+
+<details>
+<summary><b>Images · GIFs, formats, resizing, collages and slideshows</b> (30)</summary>
+
+| Menu path | Commands and options |
+|---|---|
+| Main FFmpeg menu | GIF → MP4 (like Telegram) *(.gif)*<br>GIF → Telegram sticker (WEBM) *(.gif)* |
+| Convert | To JPG *(except .jpg)*<br>To PNG *(except .png)*<br>To WebP (quality 90) *(except .webp)*<br>To AVIF *(except .avif)*<br>To an ICO icon (256×256)<br>Compress for websites (WebP, up to 2560 px) |
+| Upscale | ×2<br>×3<br>×4<br>×5<br>×6<br>×7<br>×8<br>×9<br>×10 |
+| Downscale | 2 times smaller<br>3 times smaller<br>4 times smaller |
+| Rotate | 90° clockwise<br>90° counterclockwise<br>180°<br>Flip horizontally<br>Flip vertically |
+| Main FFmpeg menu | Crop to a square<br>Black and white |
+| Collage of the selected *(multiple files)* | In a row<br>In a column |
+| Main FFmpeg menu | Slideshow from the selected (MP4) *(multiple files)* |
+
+</details>
+
+<details>
+<summary><b>Photo and video effects · gallery and PNG previews</b> (55)</summary>
+
+Select one file. Open the gallery to compare effects or choose a profile under Preview to save a PNG frame.
+
+| Menu path | Commands and options |
+|---|---|
+| Photo effects / Video effects | Effect gallery *(one file)* |
+| Photo effects / Video effects → Preview *(one file)* → Color CRTs | CGA CRT ×2<br>EGA Hi CRT<br>PAL TV<br>VGA Hi CRT<br>VGA CRT ×2<br>Soft focus<br>Aperture grille<br>Arcade cabinet<br>MS-DOS monitor |
+| Photo effects / Video effects → Preview *(one file)* → Monochrome CRTs | Green IBM 5151<br>Worn P7 phosphor<br>Green Apple II<br>Black and white TRS-80 TV<br>Amber CGA<br>Paper white EGA<br>White phosphor |
+| Photo effects / Video effects → Preview *(one file)* → Flat panels | Inverted CGA LCD<br>Electroluminescent EGA<br>Wide blue LCD<br>Plasma 640×400<br>Light LCD<br>White backlit LCD<br>Game Boy |
+| Photo effects / Video effects → Preview *(one file)* → RGBI dithering | 4x1a<br>4x2a<br>4x1b<br>4x2b<br>8x2<br>16x2 |
+| Photo effects / Video effects → Preview *(one file)* → RGBI dithering with flicker *(video only)* | t4x1<br>t4x2<br>t8x2<br>t16x2 |
+| Photo effects / Video effects → Preview *(one file)* → Cameras and styles | VHS tape<br>Vintage film<br>90s camcorder<br>Pixelation<br>Digital glitch |
+| Photo effects / Video effects → Preview *(one file)* → Cinema | Teal and orange<br>Golden hour<br>Film noir<br>Cold thriller<br>Bleach bypass<br>Faded summer<br>Neon city<br>Soft bloom |
+| Photo effects / Video effects → Preview *(one file)* → Art | Pencil sketch<br>Watercolor<br>Comic book<br>Screen print<br>Cyanotype<br>Neon edges<br>Engraving<br>Duotone |
+
+</details>
+
+<details>
+<summary><b>Photo and video effects · all profiles and export settings</b> (67)</summary>
+
+| Menu path | Commands and options |
+|---|---|
+| Photo effects / Video effects / Effects → Color CRTs | CGA CRT ×2<br>EGA Hi CRT<br>PAL TV<br>VGA Hi CRT<br>VGA CRT ×2<br>Soft focus<br>Aperture grille<br>Arcade cabinet<br>MS-DOS monitor |
+| Photo effects / Video effects / Effects → Monochrome CRTs | Green IBM 5151<br>Worn P7 phosphor<br>Green Apple II<br>Black and white TRS-80 TV<br>Amber CGA<br>Paper white EGA<br>White phosphor |
+| Photo effects / Video effects / Effects → Flat panels | Inverted CGA LCD<br>Electroluminescent EGA<br>Wide blue LCD<br>Plasma 640×400<br>Light LCD<br>White backlit LCD<br>Game Boy |
+| Photo effects / Video effects / Effects → RGBI dithering | 4x1a<br>4x2a<br>4x1b<br>4x2b<br>8x2<br>16x2 |
+| Photo effects / Video effects / Effects → RGBI dithering with flicker *(video only)* | t4x1<br>t4x2<br>t8x2<br>t16x2 |
+| Photo effects / Video effects / Effects → Cameras and styles | VHS tape<br>Vintage film<br>90s camcorder<br>Pixelation<br>Digital glitch |
+| Photo effects / Video effects / Effects → Cinema | Teal and orange<br>Golden hour<br>Film noir<br>Cold thriller<br>Bleach bypass<br>Faded summer<br>Neon city<br>Soft bloom |
+| Photo effects / Video effects / Effects → Art | Pencil sketch<br>Watercolor<br>Comic book<br>Screen print<br>Cyanotype<br>Neon edges<br>Engraving<br>Duotone |
+| Photo effects / Video effects / Effects → Intensity | 100%<br>75%<br>50%<br>25% |
+| Photo effects / Video effects / Effects → Screen curvature | Profile default<br>Flat<br>Strong |
+| Photo effects / Video effects / Effects → Aspect ratio | Match source<br>4:3<br>16:9 |
+| Photo effects / Video effects / Effects → Video quality *(video only)* | Standard<br>High<br>Fast |
+
+</details>
+
+<details>
+<summary><b>Comparison, music, validation, file info, playback and version</b> (7)</summary>
+
+**FFmpeg → Split comparison** — select two images, two videos or one of each. Drag the divider and save a PNG frame or an MP4 video.
+
+| Menu path | Commands and options |
+|---|---|
+| Main FFmpeg menu | Split comparison *(two photos, two videos or one of each)* |
+| Video + music *(one video and one audio file)* | Replace the audio with music<br>Add background music |
+| Main FFmpeg menu | Check for errors *(video or audio)*<br>File info<br>Play in ffplay *(one video or audio file, requires ffplay)*<br>FFmpeg version *(Shift)* |
+
+</details>
+
+#### Using the commands
+
 Console processing opens in a window with a progress bar, time left and the load on the CPU,
 memory and graphics card. **Esc** or **Q** cancels: the unfinished file is deleted, the source is untouched.
 
