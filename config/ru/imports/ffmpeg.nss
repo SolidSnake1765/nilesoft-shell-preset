@@ -248,6 +248,9 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 		item(mode='multiple' where=sel.count>1 title='Склеить выбранные в один файл'
 			tip='По алфавиту, без перекодирования. Файлы должны быть с одинаковыми параметрами (например, части одной записи)'
 			cmd='powershell.exe' args='@ff_run -Preset concat @sel(true," ")')
+		item(mode='multiple' where=sel.count==1 title='Нарезать по сценам…' window='hidden'
+			tip='Найти смены сцен и проверить границы перед сохранением'
+			cmd='powershell.exe' args='-STA @ff_run -Preset scenes @sel(true," ")')
 		item(mode='multiple' title='Разрезать на части…'
 			tip='Спросит, по сколько минут. Без перекодирования'
 			cmd='powershell.exe' args='@ff_run -Preset split @sel(true," ")')
@@ -598,6 +601,22 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 	// FX|cam90|'Камеры и стилизация'|'Камера 90-х'
 	// FX|pixel|'Камеры и стилизация'|'Пикселизация'
 	// FX|glitch|'Камеры и стилизация'|'Цифровой глитч'
+	// FX|teal|'Кино'|'Бирюза и янтарь'
+	// FX|golden|'Кино'|'Золотой час'
+	// FX|noir|'Кино'|'Фильм-нуар'
+	// FX|arctic|'Кино'|'Холодный триллер'
+	// FX|bleach|'Кино'|'Серебряная плёнка'
+	// FX|matte|'Кино'|'Выцветшее лето'
+	// FX|nightcity|'Кино'|'Ночной город'
+	// FX|bloom|'Кино'|'Сияние света'
+	// FX|pencil|'Арт'|'Карандаш'
+	// FX|water|'Арт'|'Акварель'
+	// FX|comic|'Арт'|'Комикс'
+	// FX|poster|'Арт'|'Шелкография'
+	// FX|cyanotype|'Арт'|'Цианотипия'
+	// FX|neonink|'Арт'|'Неоновые контуры'
+	// FX|etch|'Арт'|'Гравюра'
+	// FX|duo|'Арт'|'Дуотон'
 	menu(mode='multiple' find=ff_video+'|'+ff_image title=if(sel.count>1, 'Эффекты', if(str.contains('|'+ff_image+'|', '|.'+str.lower(str.trimstart(sel.file.ext, '.'))+'|'), 'Фотоэффекты', 'Видеоэффекты')) tip='Всегда создаётся копия — видео MP4 или картинка PNG')
 	{
 		item(mode='multiple' where=sel.count==1 title='Галерея эффектов' window='hidden'
@@ -703,6 +722,44 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 				item(mode='multiple' title='Цифровой глитч'
 					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value glitch @sel(true," ")')
 			}
+			menu(mode='multiple' title='Кино')
+			{
+				item(mode='multiple' title='Бирюза и янтарь'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value teal @sel(true," ")')
+				item(mode='multiple' title='Золотой час'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value golden @sel(true," ")')
+				item(mode='multiple' title='Фильм-нуар'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value noir @sel(true," ")')
+				item(mode='multiple' title='Холодный триллер'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value arctic @sel(true," ")')
+				item(mode='multiple' title='Серебряная плёнка'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value bleach @sel(true," ")')
+				item(mode='multiple' title='Выцветшее лето'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value matte @sel(true," ")')
+				item(mode='multiple' title='Ночной город'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value nightcity @sel(true," ")')
+				item(mode='multiple' title='Сияние света'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value bloom @sel(true," ")')
+			}
+			menu(mode='multiple' title='Арт')
+			{
+				item(mode='multiple' title='Карандаш'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value pencil @sel(true," ")')
+				item(mode='multiple' title='Акварель'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value water @sel(true," ")')
+				item(mode='multiple' title='Комикс'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value comic @sel(true," ")')
+				item(mode='multiple' title='Шелкография'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value poster @sel(true," ")')
+				item(mode='multiple' title='Цианотипия'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value cyanotype @sel(true," ")')
+				item(mode='multiple' title='Неоновые контуры'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value neonink @sel(true," ")')
+				item(mode='multiple' title='Гравюра'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value etch @sel(true," ")')
+				item(mode='multiple' title='Дуотон'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value duo @sel(true," ")')
+			}
 		}
 		separator()
 		menu(mode='multiple' title='Цветные ЭЛТ')
@@ -802,6 +859,44 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 				cmd='powershell.exe' args='@ff_run -Preset fx -Value pixel @sel(true," ")')
 			item(mode='multiple' title='Цифровой глитч'
 				cmd='powershell.exe' args='@ff_run -Preset fx -Value glitch @sel(true," ")')
+		}
+		menu(mode='multiple' title='Кино')
+		{
+			item(mode='multiple' title='Бирюза и янтарь'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value teal @sel(true," ")')
+			item(mode='multiple' title='Золотой час'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value golden @sel(true," ")')
+			item(mode='multiple' title='Фильм-нуар'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value noir @sel(true," ")')
+			item(mode='multiple' title='Холодный триллер'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value arctic @sel(true," ")')
+			item(mode='multiple' title='Серебряная плёнка'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value bleach @sel(true," ")')
+			item(mode='multiple' title='Выцветшее лето'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value matte @sel(true," ")')
+			item(mode='multiple' title='Ночной город'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value nightcity @sel(true," ")')
+			item(mode='multiple' title='Сияние света'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value bloom @sel(true," ")')
+		}
+		menu(mode='multiple' title='Арт')
+		{
+			item(mode='multiple' title='Карандаш'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value pencil @sel(true," ")')
+			item(mode='multiple' title='Акварель'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value water @sel(true," ")')
+			item(mode='multiple' title='Комикс'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value comic @sel(true," ")')
+			item(mode='multiple' title='Шелкография'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value poster @sel(true," ")')
+			item(mode='multiple' title='Цианотипия'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value cyanotype @sel(true," ")')
+			item(mode='multiple' title='Неоновые контуры'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value neonink @sel(true," ")')
+			item(mode='multiple' title='Гравюра'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value etch @sel(true," ")')
+			item(mode='multiple' title='Дуотон'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value duo @sel(true," ")')
 		}
 		separator()
 		menu(mode='multiple' title='Интенсивность')

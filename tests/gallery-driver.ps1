@@ -54,6 +54,11 @@ $watch.Add_Tick({
             Sync-Preview
             if ($ui.After.Opacity -ne 0 -or $ui.After.Clip) {throw 'Hold original'}
             $g.Holding=$false
+            foreach ($profile in 'teal','pencil') {
+                Show-Group $catalog[$profile].Group
+                if ($g.Id -ne $profile -or $catalog[$profile].Button.Visibility -ne 'Visible') {throw 'New group failed'}
+                if (@($catalog.Values | Where-Object { $_.Button.Visibility -eq 'Visible' }).Count -ne 8) {throw 'Group size'}
+            }
             $ui.Tabs.Children[2].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
             if ($catalog['pal'].Button.Visibility -ne 'Collapsed') {throw 'Category not filtered'}
             Set-Profile 'amber'

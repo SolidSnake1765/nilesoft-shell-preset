@@ -7,9 +7,11 @@ compress, trim and fix video, audio and images in a couple of clicks, including 
 NVIDIA, AMD and Intel graphics. Plus 11 themes to choose from, Everything search, hashes, batch rename, share-as-link, disk images, power options and more.
 The menu comes in English and Russian. What every item does: [MENU.en.md](MENU.en.md).
 
+**FFmpeg → Split by scene…** detects hard cuts in a single video. Review the frames before and after each cut, remove unwanted boundaries and save clips to a new folder.
+
 **FFmpeg → Split comparison** — select two images, two videos or one of each. Drag the divider and save a PNG frame or an MP4 video.
 
-**FFmpeg → Photo effects / Video effects** includes 38 profiles, from CRTs to VHS and glitch. Select one file and open **Effect gallery** to compare styles on your own frame, adjust intensity and save a copy.
+**FFmpeg → Photo effects / Video effects** includes 54 profiles including CRTs, VHS, cinema and art. Select one file and open **Effect gallery** to compare styles on your own frame, adjust intensity and save a copy.
 
 Made and tested on **Windows 11** with **Nilesoft Shell 1.9.18**.
 

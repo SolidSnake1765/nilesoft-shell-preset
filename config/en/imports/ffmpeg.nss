@@ -248,6 +248,9 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 		item(mode='multiple' where=sel.count>1 title='Join the selected into one file'
 			tip='In alphabetical order, without re-encoding. The files must have the same parameters (for example, parts of one recording)'
 			cmd='powershell.exe' args='@ff_run -Preset concat @sel(true," ")')
+		item(mode='multiple' where=sel.count==1 title='Split by scene…' window='hidden'
+			tip='Detect scene changes and review cuts before saving'
+			cmd='powershell.exe' args='-STA @ff_run -Preset scenes @sel(true," ")')
 		item(mode='multiple' title='Split into parts…'
 			tip='Asks how many minutes per part. Without re-encoding'
 			cmd='powershell.exe' args='@ff_run -Preset split @sel(true," ")')
@@ -598,6 +601,22 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 	// FX|cam90|'Cameras and styles'|'90s camcorder'
 	// FX|pixel|'Cameras and styles'|'Pixelation'
 	// FX|glitch|'Cameras and styles'|'Digital glitch'
+	// FX|teal|'Cinema'|'Teal and orange'
+	// FX|golden|'Cinema'|'Golden hour'
+	// FX|noir|'Cinema'|'Film noir'
+	// FX|arctic|'Cinema'|'Cold thriller'
+	// FX|bleach|'Cinema'|'Bleach bypass'
+	// FX|matte|'Cinema'|'Faded summer'
+	// FX|nightcity|'Cinema'|'Neon city'
+	// FX|bloom|'Cinema'|'Soft bloom'
+	// FX|pencil|'Art'|'Pencil sketch'
+	// FX|water|'Art'|'Watercolor'
+	// FX|comic|'Art'|'Comic book'
+	// FX|poster|'Art'|'Screen print'
+	// FX|cyanotype|'Art'|'Cyanotype'
+	// FX|neonink|'Art'|'Neon edges'
+	// FX|etch|'Art'|'Engraving'
+	// FX|duo|'Art'|'Duotone'
 	menu(mode='multiple' find=ff_video+'|'+ff_image title=if(sel.count>1, 'Effects', if(str.contains('|'+ff_image+'|', '|.'+str.lower(str.trimstart(sel.file.ext, '.'))+'|'), 'Photo effects', 'Video effects')) tip='Always saves a copy — MP4 video or PNG image')
 	{
 		item(mode='multiple' where=sel.count==1 title='Effect gallery' window='hidden'
@@ -703,6 +722,44 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 				item(mode='multiple' title='Digital glitch'
 					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value glitch @sel(true," ")')
 			}
+			menu(mode='multiple' title='Cinema')
+			{
+				item(mode='multiple' title='Teal and orange'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value teal @sel(true," ")')
+				item(mode='multiple' title='Golden hour'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value golden @sel(true," ")')
+				item(mode='multiple' title='Film noir'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value noir @sel(true," ")')
+				item(mode='multiple' title='Cold thriller'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value arctic @sel(true," ")')
+				item(mode='multiple' title='Bleach bypass'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value bleach @sel(true," ")')
+				item(mode='multiple' title='Faded summer'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value matte @sel(true," ")')
+				item(mode='multiple' title='Neon city'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value nightcity @sel(true," ")')
+				item(mode='multiple' title='Soft bloom'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value bloom @sel(true," ")')
+			}
+			menu(mode='multiple' title='Art')
+			{
+				item(mode='multiple' title='Pencil sketch'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value pencil @sel(true," ")')
+				item(mode='multiple' title='Watercolor'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value water @sel(true," ")')
+				item(mode='multiple' title='Comic book'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value comic @sel(true," ")')
+				item(mode='multiple' title='Screen print'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value poster @sel(true," ")')
+				item(mode='multiple' title='Cyanotype'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value cyanotype @sel(true," ")')
+				item(mode='multiple' title='Neon edges'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value neonink @sel(true," ")')
+				item(mode='multiple' title='Engraving'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value etch @sel(true," ")')
+				item(mode='multiple' title='Duotone'
+					cmd='powershell.exe' args='@ff_run -Preset fxpreview -Value duo @sel(true," ")')
+			}
 		}
 		separator()
 		menu(mode='multiple' title='Color CRTs')
@@ -802,6 +859,44 @@ menu(title='FFmpeg' mode='multiple' type='file' find=ff_video+'|'+ff_audio+'|'+f
 				cmd='powershell.exe' args='@ff_run -Preset fx -Value pixel @sel(true," ")')
 			item(mode='multiple' title='Digital glitch'
 				cmd='powershell.exe' args='@ff_run -Preset fx -Value glitch @sel(true," ")')
+		}
+		menu(mode='multiple' title='Cinema')
+		{
+			item(mode='multiple' title='Teal and orange'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value teal @sel(true," ")')
+			item(mode='multiple' title='Golden hour'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value golden @sel(true," ")')
+			item(mode='multiple' title='Film noir'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value noir @sel(true," ")')
+			item(mode='multiple' title='Cold thriller'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value arctic @sel(true," ")')
+			item(mode='multiple' title='Bleach bypass'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value bleach @sel(true," ")')
+			item(mode='multiple' title='Faded summer'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value matte @sel(true," ")')
+			item(mode='multiple' title='Neon city'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value nightcity @sel(true," ")')
+			item(mode='multiple' title='Soft bloom'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value bloom @sel(true," ")')
+		}
+		menu(mode='multiple' title='Art')
+		{
+			item(mode='multiple' title='Pencil sketch'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value pencil @sel(true," ")')
+			item(mode='multiple' title='Watercolor'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value water @sel(true," ")')
+			item(mode='multiple' title='Comic book'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value comic @sel(true," ")')
+			item(mode='multiple' title='Screen print'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value poster @sel(true," ")')
+			item(mode='multiple' title='Cyanotype'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value cyanotype @sel(true," ")')
+			item(mode='multiple' title='Neon edges'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value neonink @sel(true," ")')
+			item(mode='multiple' title='Engraving'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value etch @sel(true," ")')
+			item(mode='multiple' title='Duotone'
+				cmd='powershell.exe' args='@ff_run -Preset fx -Value duo @sel(true," ")')
 		}
 		separator()
 		menu(mode='multiple' title='Intensity')

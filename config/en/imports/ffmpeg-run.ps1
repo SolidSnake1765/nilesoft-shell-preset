@@ -50,7 +50,7 @@ function Test-Output([string]$file, [string]$kind = '') {
 }
 $RegKey = 'HKCU:\Software\Nilesoft-FFmpeg-menu'
 $cfg = Get-ItemProperty -Path $RegKey -ErrorAction SilentlyContinue
-$replaceMode = ($cfg.Mode -eq 'replace' -and $Preset -notin @('fx','fxpreview','gallery','compare'))
+$replaceMode = ($cfg.Mode -eq 'replace' -and $Preset -notin @('fx','fxpreview','gallery','compare','scenes'))
 $toSubfolder = ($cfg.OutDir -eq 'sub')
 $alwaysWait = ($cfg.Window -eq 'wait')
 $beepAtEnd = ($cfg.Beep -eq 'on')
@@ -345,7 +345,7 @@ if ($Preset -eq 'gpu-detect') {
     exit 0
 }
 
-if ($Preset -notin @('gallery','compare')) {
+if ($Preset -notin @('gallery','compare','scenes')) {
     $encName = 'CPU'
     if ($cfg.Encoder -eq 'gpu') {
         if (Use-Gpu) { $encName = 'graphics card (' + $gpuNames[(Get-Gpu).Vendor] + ')' }
@@ -564,6 +564,24 @@ function Get-EffectJob($j, [string]$src, [string]$srcExt, [string]$id, $sample =
         $f += Get-DotScreen $id
     } else {
         switch ($id) {
+            # Cinema
+            'teal' { $f += "eq=contrast=1.09:saturation=1.12,curves=r='0/0 0.24/0.13 0.68/0.76 1/1':g='0/0.055 0.4/0.43 1/0.99':b='0/0.11 0.32/0.39 0.72/0.59 1/0.92'" }
+            'golden' { $f += "curves=r='0/0.04 0.45/0.59 1/1':g='0/0.01 0.5/0.54 1/0.98':b='0/0.06 0.5/0.38 1/0.82',vignette=PI/7" }
+            'noir' { $f += "format=gray,curves=all='0/0 0.25/0.08 0.6/0.72 0.88/0.98 1/1',vignette=PI/4.5,noise=alls=5:allf=t+u" }
+            'arctic' { $f += "eq=saturation=0.48:contrast=1.14,curves=r='0/0 0.5/0.39 1/0.91':g='0/0.025 0.5/0.51 1/0.98':b='0/0.09 0.5/0.59 1/1'" }
+            'bleach' { $f += "format=gbrp,split[stock][silver];[silver]format=gray,format=gbrp[metal];[stock][metal]blend=all_mode=overlay:all_opacity=0.78,eq=saturation=0.53" }
+            'matte' { $f += "eq=saturation=0.83,curves=r='0/0.16 0.5/0.58 1/0.98':g='0/0.12 0.5/0.53 1/0.95':b='0/0.2 0.5/0.46 1/0.88',noise=alls=5:allf=u+t" }
+            'nightcity' { $f += "eq=contrast=1.14:saturation=1.32,colorbalance=rs=0.06:gs=-0.12:bs=0.21:rm=0.13:gm=-0.09:bm=0.13:rh=-0.16:gh=0.11:bh=0.13" }
+            'bloom' { $f += "format=gbrp,split[scene][bright];[bright]curves=all='0/0 0.4/0.03 0.8/0.77 1/1',gblur=sigma=12,format=gbrp[glow];[scene][glow]blend=all_mode=screen:all_opacity=0.65" }
+            # Art
+            'pencil' { $f += "format=gray,split[lead][blur];[blur]gblur=sigma=4[soft];[lead][soft]blend=all_expr='clip(255*A/(B+1)-0.16*(255-A),0,255)',format=gbrp,lutrgb=b=val*0.93:g=val*0.98" }
+            'water' { $f += "format=gbrp,bilateral=sigmaS=6:sigmaR=0.16:planes=7,eq=saturation=1.24:contrast=0.86:brightness=0.085,noise=alls=6:allf=u" }
+            'comic' { $f += "format=gbrp,bilateral=sigmaS=3:sigmaR=0.1:planes=7,split[paint][outline];[paint]lutrgb=r='round(val/51)*51':g='round(val/51)*51':b='round(val/51)*51'[colors];[outline]format=gray,sobel=scale=1.8,negate,format=gbrp[ink];[colors][ink]blend=all_mode=multiply" }
+            'poster' { $f += "format=gray,lut=y='round(val/51)*51',format=gbrp,curves=r='0/0.06 0.4/0.19 0.6/0.97 1/1':g='0/0.12 0.4/0.55 0.6/0.27 1/0.95':b='0/0.2 0.4/0.61 0.6/0.18 1/0.76'" }
+            'cyanotype' { $f += "format=gray,curves=r='0/0.015 0.5/0.09 1/0.94':g='0/0.06 0.5/0.38 1/0.98':b='0/0.18 0.5/0.61 1/1'" }
+            'neonink' { $f += "format=gbrp,sobel=planes=7:scale=1.7,split[edge][shine];[shine]gblur=sigma=3[lightmap];[edge][lightmap]blend=all_mode=screen,lutrgb=r=val*0.86:b=val*1.6" }
+            'etch' { $f += "format=gray,geq=lum='if(gt(lum(X,Y),126+78*sin((X+Y)*1.12)+47*sin((X-Y)*1.08)),240,24)':i=nearest,format=gbrp,lutrgb=b=val*0.82:g=val*0.94" }
+            'duo' { $f += "format=gray,format=gbrp,lutrgb=r='33+val*0.87':g='12+val*0.64':b='81+val*0.08'" }
             'pixel' { $f += "scale='max(2,iw/10)':'max(2,ih/10)':flags=area" }
             'film'  { $f += "hue=s=0.15,eq=contrast=1.13:brightness='0.022*sin(n*3)':eval=frame,colorbalance=rs=0.07:bs=-0.08:rm=0.09:bm=-0.12,noise=alls=15:allf=t+u,vignette=PI/4" }
             'cam90' { $f += "scale='min(iw,640)':-2:flags=area,eq=contrast=1.16:saturation=1.32,colorbalance=rm=0.055:bm=-0.06,unsharp=5:5:1.1,noise=alls=8:allf=t" }
@@ -1840,11 +1858,14 @@ if ($Preset -eq 'concat') {
     return
 }
 
-if ($Preset -in @('gallery','compare')) {
+if ($Preset -in @('gallery','compare','scenes')) {
     try {
         $ErrorActionPreference = 'Stop'
         Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
-        if ($Preset -eq 'compare') {
+        if ($Preset -eq 'scenes') {
+            if ($Files.Count -ne 1) { throw 'Select one video' }
+            . (Join-Path $PSScriptRoot 'scenes.ps1') -SourceFile $Files[0]
+        } elseif ($Preset -eq 'compare') {
             . (Join-Path $PSScriptRoot 'compare.ps1') -Sources $Files
         } else {
             . (Join-Path $PSScriptRoot 'gallery.ps1') -SourceFile $Files[0]

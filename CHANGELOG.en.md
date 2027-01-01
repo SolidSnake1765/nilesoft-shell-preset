@@ -9,6 +9,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), ver
 ## [Unreleased]
 
 ### Added
+- Automatic scene detection with cut previews and export to separate MP4 clips.
+- 16 new photo and video profiles in Cinema and Art with gallery previews.
 - Split comparison for two images or videos with a draggable divider, PNG snapshots and MP4 export.
 - Effect gallery with thumbnails, split comparison, adjustable intensity and copy export.
 - Video effects with 38 profiles, PNG previews, intensity, curvature, aspect ratio and encoding quality controls.

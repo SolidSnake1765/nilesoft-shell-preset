@@ -581,4 +581,26 @@ EN = {
     # Split comparison
     'Сравнить с границей': 'Split comparison',
     'Два фото, два видео или фото и видео': 'Two images, two videos or one of each',
+    # Cinema and art
+    'Кино': 'Cinema',
+    'Бирюза и янтарь': 'Teal and orange',
+    'Золотой час': 'Golden hour',
+    'Фильм-нуар': 'Film noir',
+    'Холодный триллер': 'Cold thriller',
+    'Серебряная плёнка': 'Bleach bypass',
+    'Выцветшее лето': 'Faded summer',
+    'Ночной город': 'Neon city',
+    'Сияние света': 'Soft bloom',
+    'Арт': 'Art',
+    'Карандаш': 'Pencil sketch',
+    'Акварель': 'Watercolor',
+    'Комикс': 'Comic book',
+    'Шелкография': 'Screen print',
+    'Цианотипия': 'Cyanotype',
+    'Неоновые контуры': 'Neon edges',
+    'Гравюра': 'Engraving',
+    'Дуотон': 'Duotone',
+    # Scene detection
+    'Нарезать по сценам…': 'Split by scene…',
+    'Найти смены сцен и проверить границы перед сохранением': 'Detect scene changes and review cuts before saving',
 }

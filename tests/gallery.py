@@ -14,7 +14,7 @@ driver = Path(__file__).with_name('gallery-driver.ps1').read_text('utf-8-sig')
 def exercise(folder, lang, src, case, expected):
     imports = root / 'config' / lang / 'imports'
     menu = (imports / 'ffmpeg.nss').read_text('utf8')
-    assert menu.count('-Preset gallery ') == 1 and menu.count('// FX|') == 38
+    assert menu.count('-Preset gallery ') == 1 and menu.count('// FX|') == 54
     shutil.copyfile(imports / 'ffmpeg.nss', folder / 'ffmpeg.nss')
     for name in ('ffmpeg-run.ps1', 'gallery.ps1'):
         script = (imports / name).read_text('utf-8-sig')
@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix='NSS WPF [фото] ') as scratch:
     exercise(folder, 'en', video, 'early', 'early close')
     saved = folder / (photo.stem + ' (FX ibm 63%).png')
     saved.write_bytes(b'preserve')
-    exercise(folder, 'ru', photo, 'small', '34')
+    exercise(folder, 'ru', photo, 'small', '50')
     assert saved.read_bytes() == b'preserve'
     result = folder / (saved.stem + ' (2).png')
     assert result.read_bytes() != photo.read_bytes()
@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory(prefix='NSS WPF [фото] ') as scratch:
     assert len(original) == len(saved_pixels) == len(full)
     diff = sum(abs(a*0.37 + b*0.63 - c) for a,b,c in zip(original, full, saved_pixels))
     assert diff / len(original) < 3, diff / len(original)
-    exercise(folder, 'en', video, 'video', '38')
+    exercise(folder, 'en', video, 'video', '54')
     result = folder / (video.stem + ' (FX ibm 63%).mp4')
     streams = json.loads(sp.check_output([ff.with_name('ffprobe.exe'), '-v', 'error', '-show_streams',
                                           '-of', 'json', result]))['streams']

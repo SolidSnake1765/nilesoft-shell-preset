@@ -42,6 +42,8 @@ When fitting a video to a size limit, select the audio tracks to keep. Enter kee
 - **Enhance**: stabilization, denoise, sharpen, remove black bars, deinterlace,
   smooth 60 fps by frame interpolation.
 - **Remux** to MP4 / MKV without re-encoding.
+- **Split by scene…** — select one video. After scanning, select a scene to see the frames before and after its start. The first scene shows only the opening frame. Increase sensitivity to detect more cuts. Adjust minimum scene length from 0 to 20 seconds without rescanning. **Remove cut** merges the selected scene with the previous one. **Undo** restores the last removed cut. Flashes and abrupt motion can trigger false cuts, and gradual transitions may be missed.
+  - **Save scenes** creates a folder ending in `(scenes)` in the configured copy location. Clips named `scene-0001.mp4`, `scene-0002.mp4` and so on are encoded as H.264 with all audio tracks in AAC, without subtitles. The original is always kept. Saving is disabled when no cuts are found. For fixed time intervals without re-encoding, use **Split into parts…**.
 - **Join the selected**, **split into parts** of N minutes, **strip metadata** (GPS, camera, dates).
 - **Subtitles**: extract, add the `.srt` file next to the video, or burn into the picture.
 - **Audio**: extract to MP3 / M4A / AAC / OPUS / OGG / FLAC / WAV / AIFF or as is to MKA (with several tracks it asks which ones: for MP3 and others each goes to its own file, for MKA all picked ones go into one); remove audio;
@@ -69,7 +71,7 @@ For multiple files the menu is called **Effects**.
 
 Two photos produce a 4, 6 or 10 second video. Videos start together and stop at the shorter duration. An image paired with a video stays still. GIFs and other images use the first frame. Choose the first audio track from A or B, or mute the output. The first input sets the canvas size rounded to even pixels. Black bars preserve aspect ratios when needed. Video previews run at 15 fps and MP4 at 30 fps. Both formats save a separate copy with the _compare suffix.
 
-**Effect gallery** works with a single file. The right pane loads 34 image or 38 video thumbnails. Pick a category and profile. Intensity ranges from 0 to 100% for this window only. Use ↺ to reset to 100%. Click **Compare** and drag the divider, or hold Space to see the entire original frame.
+**Effect gallery** works with a single file. The right pane loads 50 image or 54 video thumbnails. Pick a category and profile. Intensity ranges from 0 to 100% for this window only. Use ↺ to reset to 100%. Click **Compare** and drag the divider, or hold Space to see the entire original frame.
 
 **Save a copy** renders the original at full resolution using the current aspect ratio, curvature and encoding settings. Click **Stop** or press Esc to cancel. The gallery uses a scaled still frame. Fine grids, motion and phosphor trails may look different in the exported video. Closing the window removes temporary images.
 
@@ -79,11 +81,13 @@ Select one file and choose **Preview → group → profile** to save and open a 
 - Monochrome CRTs — IBM 5151, P7, Apple II, TRS-80 TV, amber CGA, paper white EGA and white phosphor.
 - Flat panels — inverted CGA LCD, electroluminescent EGA, wide blue LCD, plasma, light LCD, white backlit LCD and Game Boy.
 - RGBI dithering — 4x1a, 4x2a, 4x1b, 4x2b, 8x2 and 16x2. **Rapid flicker** in the video-only t4x1, t4x2, t8x2 and t16x2 profiles. Avoid these if sensitive to flashing images.
+- Cinema — Teal and orange, Golden hour, Film noir, Cold thriller, Bleach bypass, Faded summer, Neon city, Soft bloom.
+- Art — Pencil sketch, Watercolor, Comic book, Screen print, Cyanotype, Neon edges, Engraving, Duotone.
 - Cameras and styles — VHS tape, vintage film, 90s camcorder, pixelation and digital glitch.
 
 Intensity mixes the effect with the original. Curvature defaults to the profile. 4:3 and 16:9 add padding without stretching. Quality controls H.264 encoding. Filters run on the CPU and can be slow at high resolutions. The existing GPU option accelerates encoding.
 
-Always saves a separate MP4 with all audio tracks (AAC), or an opaque PNG for images (first frame of animations). Subtitles are omitted. Use a full FFmpeg build. These independent interpretations were inspired by [VileR’s CRT simulations](https://github.com/viler-int10h/FFmpeg-CRT-transform). The original BAT and configuration files are not required.
+Always saves a separate MP4 with all audio tracks (AAC), or an opaque PNG for images (first frame of animations). Subtitles are omitted. Use a full FFmpeg build. The retro display profiles were inspired by [VileR’s CRT simulations](https://github.com/viler-int10h/FFmpeg-CRT-transform). The original BAT and configuration files are not required.
 
 **More**: "Video + music" (select one video and one audio file to replace the audio or add background music),
 check a file for broken parts, file info, play in ffplay, FFmpeg version (hold Shift).

@@ -37,7 +37,7 @@ def render(node, indent):
         _, title, preset, value, tip, find, where = node
         args = '@ff_run -Preset ' + preset + (' -Value ' + value if value else '') + ' @sel(true," ")'
         attrs = "mode='multiple'" + (f" find='{find}'" if find else '') + (f' where={where}' if where else '') + f" title='{title}'"
-        if preset in ('gallery', 'compare'):
+        if preset in ('gallery', 'compare', 'scenes'):
             args = '-STA ' + args
             attrs += " window='hidden'"
         lines = [f'{indent}item({attrs}']
@@ -149,6 +149,7 @@ video = section('ff_video', [
     ]),
     item('Склеить выбранные в один файл', 'concat', where=MULTI,
          tip='По алфавиту, без перекодирования. Файлы должны быть с одинаковыми параметрами (например, части одной записи)'),
+    item('Нарезать по сценам…', 'scenes', where='sel.count==1', tip='Найти смены сцен и проверить границы перед сохранением'),
     item('Разрезать на части…', 'split', tip='Спросит, по сколько минут. Без перекодирования'),
     item('Удалить метаданные (GPS, камера, даты)', 'stripmeta', tip='Перед тем как выложить видео с телефона. Без перекодирования'),
     menu('Субтитры', [
@@ -309,6 +310,26 @@ effects = [
     ('Камеры и стилизация', [
         ('vhs', 'Видеокассета VHS'), ('film', 'Старая киноплёнка'), ('cam90', 'Камера 90-х'),
         ('pixel', 'Пикселизация'), ('glitch', 'Цифровой глитч')]),
+    ('Кино', [
+        ('teal', 'Бирюза и янтарь'),
+        ('golden', 'Золотой час'),
+        ('noir', 'Фильм-нуар'),
+        ('arctic', 'Холодный триллер'),
+        ('bleach', 'Серебряная плёнка'),
+        ('matte', 'Выцветшее лето'),
+        ('nightcity', 'Ночной город'),
+        ('bloom', 'Сияние света'),
+    ]),
+    ('Арт', [
+        ('pencil', 'Карандаш'),
+        ('water', 'Акварель'),
+        ('comic', 'Комикс'),
+        ('poster', 'Шелкография'),
+        ('cyanotype', 'Цианотипия'),
+        ('neonink', 'Неоновые контуры'),
+        ('etch', 'Гравюра'),
+        ('duo', 'Дуотон'),
+    ]),
 ]
 
 

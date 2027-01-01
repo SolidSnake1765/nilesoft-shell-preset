@@ -14,7 +14,7 @@ shell = os.path.join(root, 'shell.nss')
 imports = re.findall(r"^import\s+'([^']+)'", open(shell, encoding='utf-8-sig').read(), re.M)
 files = [shell] + [os.path.join(root, p) for p in imports]
 
-for script in ('ffmpeg-run.ps1', 'tools-run.ps1', 'gallery.ps1', 'compare.ps1'):
+for script in ('ffmpeg-run.ps1', 'tools-run.ps1', 'gallery.ps1', 'compare.ps1', 'scenes.ps1'):
     if not os.path.isfile(os.path.join(root, 'imports', script)):
         raise SystemExit('Missing script: ' + script)
 theme_dir = os.path.join(root, 'imports', 'themes')

@@ -10,7 +10,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 ff = Path(shutil.which('ffmpeg.exe'))
 probe = ff.with_name('ffprobe.exe')
-ids = 'cga ega pal vga vga2 fuzzy grille arcade dos ibm p7 apple trs amber paper white lcd eld blue plasma lite backlit gameboy 4x1a 4x2a 4x1b 4x2b 8x2 16x2 t4x1 t4x2 t8x2 t16x2 vhs film cam90 pixel glitch'.split()
+ids = 'cga ega pal vga vga2 fuzzy grille arcade dos ibm p7 apple trs amber paper white lcd eld blue plasma lite backlit gameboy 4x1a 4x2a 4x1b 4x2b 8x2 16x2 t4x1 t4x2 t8x2 t16x2 vhs film cam90 pixel glitch teal golden noir arctic bleach matte nightcity bloom pencil water comic poster cyanotype neonink etch duo'.split()
 moving = {'t4x1','t4x2','t8x2','t16x2'}
 
 
@@ -86,6 +86,15 @@ with tempfile.TemporaryDirectory(prefix='FX [тест] ') as tmp:
     with cf.ThreadPoolExecutor(4) as pool:
         previews = list(pool.map(check,ids))
     assert len(set(previews)) == len(ids), 'Duplicate preview'
+    # Exercise internal split/blend graphs together with the intensity mix.
+    mixed = runner('ru', "; FxStrength='50'")
+    for key in ('bleach', 'bloom', 'comic', 'pencil', 'neonink'):
+        d = temp / key
+        run(mixed,'fx',key,d / 'still.png')
+        full = frame(d / f'still (FX {key}).png')
+        half = frame(d / f'still (FX {key}) (2).png')
+        assert len(half) == len(full) == len(raw)
+        assert sum(abs(a+b-2*c) for a,b,c in zip(raw,full,half))/len(raw) < 6, key
     run(ru,'fx','t4x1',picture,rc=1)
     run(ru,'fx','unknown',movie,rc=1)
     run(ru,'fx','ibm',movie,rc=2,extra=('-TestCancelAfter','0.001'))

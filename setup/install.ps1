@@ -79,7 +79,7 @@ $themes = @(
     @('fluent', 'Fluent', 'Fluent', 'градиент из цвета акцента Windows', 'gradient made of the Windows accent color')
 )
 $template = [IO.File]::ReadAllText((Join-Path $ConfigDir 'shell.nss'))
-$required = @('imports/ffmpeg-run.ps1','imports/tools-run.ps1','imports/gallery.ps1','imports/compare.ps1','imports/paths.nss')
+$required = @('imports/ffmpeg-run.ps1','imports/tools-run.ps1','imports/gallery.ps1','imports/compare.ps1','imports/scenes.ps1','imports/paths.nss')
 $required += @($themes | ForEach-Object { "imports/themes/$($_[0]).nss" })
 $required += @([regex]::Matches($template,"(?m)^import\s+'(imports/[^']+)'") | ForEach-Object { $_.Groups[1].Value })
 if ($template -notmatch "(?m)^import\s+'imports/themes/[^']+\.nss'") { throw 'Invalid theme import' }
