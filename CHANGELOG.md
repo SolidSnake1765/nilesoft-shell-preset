@@ -6,7 +6,11 @@
 Формат — [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/), номера версий — [SemVer](https://semver.org/lang/ru/):
 `МАЖОР.МИНОР.ПАТЧ` (минор — новые возможности, патч — исправления).
 
-## [Не выпущено]
+## [1.2.1] — 2027-01-02
+
+### Исправлено
+- В галерее эффектов линия сравнения теперь совпадает с границей эффекта даже при боковых полях у фото или видео.
+- Установщик задаёт вопрос о регистрации и показывает итог в исходном окне. Для проверки регистрации учитываются путь к выбранной DLL и новые записи в журнале Nilesoft.
 
 ## [1.2.0] — 2027-01-02
 
@@ -94,7 +98,8 @@
 - Папка `dev/` для тех, кто хочет переделывать меню: генераторы файлов, словари переводов и проверка конфигурации
   (комментарии на английском; подсказки в `paths.nss` — на языке меню).
 
-[Не выпущено]: https://github.com/SolidSnake1765/nilesoft-shell-preset/compare/v1.2.0...HEAD
+[Не выпущено]: https://github.com/SolidSnake1765/nilesoft-shell-preset/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/tag/v1.2.1
 [1.2.0]: https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/tag/v1.2.0
 [1.1.0]: https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/tag/v1.1.0
 [1.0.0]: https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/tag/v1.0.0

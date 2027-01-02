@@ -56,7 +56,9 @@ $xaml = @"
     <Border Grid.Row="1" Background="#080A0F" BorderBrush="#313641" BorderThickness="1" CornerRadius="10" Padding="2">
      <Grid Name="Stage" Background="Transparent" ClipToBounds="True">
       <Image Name="Before" RenderOptions.BitmapScalingMode="HighQuality"/>
-      <Image Name="After" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <Grid Name="EffectLayer" IsHitTestVisible="False">
+       <Image Name="After" RenderOptions.BitmapScalingMode="HighQuality"/>
+      </Grid>
       <Canvas Name="Divider" Visibility="Collapsed" IsHitTestVisible="False">
        <Rectangle Name="Rule" Width="2" Fill="#F6FFFF"/>
        <Border Name="Grip" Width="36" Height="36" Background="#F4FFFD" CornerRadius="18">
@@ -195,7 +197,7 @@ function Sync-Preview {
     $x = [math]::Round($width * $g.Split)
     $split = $g.Compare -and !$g.Holding -and $ui.After.Source
     $ui.After.Opacity = if ($g.Holding) { 0.0 } else { $ui.Strength.Value/100.0 }
-    $ui.After.Clip = if ($split) {
+    $ui.EffectLayer.Clip = if ($split) {
         [Windows.Media.RectangleGeometry]::new([Windows.Rect]::new($x,0,($width-$x),$height))
     } else { $null }
     $stage.Cursor = if ($split) { 'SizeWE' } else { 'Arrow' }

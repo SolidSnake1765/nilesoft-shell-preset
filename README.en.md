@@ -513,8 +513,8 @@ without a program you simply do not get its items. If you install one later, run
 
 1. Run **Install.cmd**. Choose the menu language, Nilesoft folder and [theme](#themes).
 2. Review the paths to FFmpeg, Everything and LosslessCut. Enter accepts the first match. A dash disables the integration. The setup checks only the chosen FFmpeg build before requesting administrator rights.
-3. Approve the Windows prompt to back up the old menu and copy the new files. Confirm the source of an unrecognized Nilesoft build only if you trust it.
-4. Choose whether to register Nilesoft and restart Explorer. First-time setup requires registration.
+3. In the same window, choose whether to register Nilesoft and restart Explorer after installation. Registration is required for first use. Only approve an unrecognized build if you trust its source.
+4. Approve the Windows administrator prompt if it appears. Wait for the result in the original window. Setup backs up the old menu before copying the files.
 
 Keep `ffprobe.exe` next to `ffmpeg.exe`. Only the **Play in ffplay** command requires `ffplay.exe`. Gallery playback works without it.
 
@@ -563,7 +563,7 @@ Already part of Windows, nothing to install: PowerShell 5.1, curl, disk check, I
 
 ### Which FFmpeg version
 
-- **FFmpeg 9.0 or newer** is recommended for all features. Preset 1.2.0 was tested with FFmpeg 9.0.2. Setup warns about older versions but still allows installation.
+- **FFmpeg 9.0 or newer** is recommended for all features. Preset 1.2.1 was tested with FFmpeg 9.0.2. Setup warns about older versions but still allows installation.
 - Use a full GPL build with `libx264`, `libx265` and either `libsvtav1` or `libaom-av1`. HDR to SDR requires `zscale` and `tonemap`. Panoramic video uses `v360`. Filters vary by build.
 - Manual way: download `ffmpeg-release-full.7z` and extract it anywhere
   (for example `C:/ffmpeg`). Inside there is a `bin` folder with `ffmpeg.exe`, `ffprobe.exe` and `ffplay.exe`.

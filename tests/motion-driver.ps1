@@ -63,7 +63,11 @@ $watch.Add_Tick({
                 if ($m.Index -lt 3) { return }
                 Click-Control $ui.Compare
                 $ui.Strength.Value=63
-                if (!$ui.After.Clip -or $ui.After.Opacity -ne 0.63) { throw 'Compare failed' }
+                if (!$ui.EffectLayer.Clip -or $ui.After.Opacity -ne 0.63) { throw 'Compare failed' }
+                $window.UpdateLayout()
+                $edge = $ui.EffectLayer.TranslatePoint([Windows.Point]::new($ui.EffectLayer.Clip.Rect.X,0),$ui.Stage)
+                $line = $ui.Rule.TranslatePoint([Windows.Point]::new($ui.Rule.Width/2,0),$ui.Stage)
+                if ([math]::Abs($edge.X-$line.X) -gt 0.5) {throw 'Playback divider offset'}
                 $test.Folder=$m.Clip.Folder
                 $test.Frame=$ui.Before.Source
                 if ($env:NSS_CAPTURE) { Capture-Gallery 'motion.png' }

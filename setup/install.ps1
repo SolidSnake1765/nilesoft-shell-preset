@@ -17,6 +17,7 @@ param(
     [switch]$NoProbe,       # skip executable probes and GPU cache writes
     [switch]$Offline,       # skip application discovery and probes
     [string]$Choices = '',  # selections passed to the elevated copy
+    [switch]$Worker,          # internal, non-interactive elevated phase
     [switch]$NoRegister,      # do not register / restart Explorer
     [switch]$Yes,             # no questions: take the first found option
     [switch]$NoElevate        # do not ask for administrator rights
@@ -35,13 +36,20 @@ function Done([int]$code = 0) {
     exit $code
 }
 
+trap {
+    if ($Worker) { exit 1 }
+    Say $_.Exception.Message Red
+    Done 1
+}
+
 # ---------- Administrator rights ----------
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
     [Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($Worker -and (!$isAdmin -or !$Yes -or !$Choices -or !$Theme -or !$Target -or !$Lang)) { throw 'Invalid elevated setup arguments' }
 if ($Offline) { $NoProbe = $true }
 if ($isAdmin -or $Yes) { $NoProbe = $true }
 
-$Host.UI.RawUI.WindowTitle = T 'Установка пресета Nilesoft Shell' 'Nilesoft Shell preset setup'
+if (!$Worker) { $Host.UI.RawUI.WindowTitle = T 'Установка пресета Nilesoft Shell' 'Nilesoft Shell preset setup' }
 Say ''
 Say (T '  Пресет контекстного меню для Nilesoft Shell' '  Context menu preset for Nilesoft Shell') Cyan
 Say '  -------------------------------------------' Cyan
@@ -209,16 +217,75 @@ function Select-Program([string]$Name, [string]$Why, [string[]]$Found, [scriptbl
 # ---------- 1. Nilesoft Shell folder ----------
 function Test-Nilesoft([string]$dir) { return ($dir -and (Test-Path -LiteralPath (Join-Path $dir 'shell.exe') -PathType Leaf)) }
 
+# Read the effective COM registration in Explorer's registry view, including
+# per-user overrides. A localized "(default)" property name is not required.
+function Get-RegisteredShells {
+    $view = if ([Environment]::Is64BitOperatingSystem) { 'Registry64' } else { 'Registry32' }
+    $rootKey = [Microsoft.Win32.RegistryKey]::OpenBaseKey('ClassesRoot',$view)
+    try {
+        foreach ($n in 1..3) {
+            $key = $rootKey.OpenSubKey("CLSID\{BAE3934B-8A6A-4BFB-81BD-3FC599A1BAF$n}\InprocServer32")
+            if ($key) {
+                try { $key.GetValue('') } finally { $key.Dispose() }
+            }
+        }
+    } finally { $rootKey.Dispose() }
+}
+function Test-RegisteredShell {
+    $expected = Join-Path $Target 'shell.dll'
+    $entries = @(Get-RegisteredShells)
+    if ($entries.Count -ne 3) { return $false }
+    foreach ($dll in $entries) {
+        if (!$dll -or $dll.Trim().Trim('"').Replace('/','\') -ne $expected) { return $false }
+    }
+    return $true
+}
+function Test-NewRegistrationLog([string]$path,[long]$offset) {
+    # Never accept a success left over from an earlier install.
+    if ($offset -lt 0) { return $false }
+    try {
+        $log = [IO.File]::Open($path,'Open','Read','ReadWrite,Delete')
+        try {
+            if ($log.Length -le $offset) { return $false }
+            $log.Position = $offset
+            $reader = [IO.StreamReader]::new($log,[Text.Encoding]::Unicode)
+            try { $tail = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            return ($tail -match '(?im)\[info\] Register completed successfully\.\s*$' -and $tail -notmatch '(?i)\[(error|fatal)\]')
+        } finally { $log.Dispose() }
+    } catch { return $false }
+}
+function Invoke-Registration {
+    foreach ($name in $fingerprints.Keys) {
+        if ((Get-FileHash -LiteralPath (Join-Path $Target $name) -Algorithm SHA256).Hash -ne $fingerprints[$name]) { throw "Nilesoft file changed $name" }
+    }
+    $logPath = Join-Path $Target 'shell.log'
+    $offset = 0L
+    try {
+        if (Test-Path -LiteralPath $logPath) { $offset = (Get-Item -LiteralPath $logPath).Length }
+    } catch { $offset = -1L }
+    $registration = [Diagnostics.Process]::Start($shellExe, '-register -treat -restart')
+    $registration.WaitForExit()
+    $code = $registration.ExitCode
+    $registration.Dispose()
+    for ($retry=0; $retry -lt 12; $retry++) {
+        $matched = Test-RegisteredShell
+        if ($matched -and ($code -eq 0 -or (Test-NewRegistrationLog $logPath $offset))) { return 0 }
+        if ($retry -lt 11) { Start-Sleep -Milliseconds 250 }
+    }
+    if (!$matched) { return 21 }
+    return 22
+}
+
+
 # Every Nilesoft Shell folder on this PC, installed and portable alike; the most reliable places go first
 function Find-NilesoftDirs {
     $cands = @()
     # A registered Nilesoft (installed or portable) leaves the full path of its shell.dll in the registry
-    foreach ($hive in 'HKLM:', 'HKCU:') {
-        foreach ($n in 1..3) {
-            $dll = (Get-ItemProperty -Path "$hive/SOFTWARE/Classes/CLSID/{BAE3934B-8A6A-4BFB-81BD-3FC599A1BAF$n}/InprocServer32" -ErrorAction SilentlyContinue).'(default)'
-            if ($dll) { $cands += Split-Path $dll }
+    try {
+        foreach ($dll in Get-RegisteredShells) {
+            if ($dll) { $cands += [IO.Path]::GetDirectoryName($dll.Trim().Trim('"')) }
         }
-    }
+    } catch { }
     # The shell.dll Explorer has loaded right now
     try {
         foreach ($m in @((Get-Process explorer -ErrorAction SilentlyContinue).Modules)) {
@@ -384,17 +451,61 @@ if (!$Choices) {
 foreach ($selected in @($ff,$ev,$lc)) {
     if ($selected -match "['\r\n]") { throw 'Invalid path' }
 }
-if (!$isAdmin -and !$NoElevate) {
-    $settings = @{ff=$ff;ev=$ev;lc=$lc;gpu=$gpu} | ConvertTo-Json -Compress
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($settings))
-    $argLine = '-NoProfile -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Target "' + $Target + '" -Lang ' + $Lang + ' -Theme ' + $Theme + ' -Choices ' + $encoded
-    if ($NoRegister) { $argLine += ' -NoRegister' }
-    if ($Yes) { $argLine += ' -Yes' }
-    if ($NoProbe) { $argLine += ' -NoProbe' }
-    if ($Offline) { $argLine += ' -Offline' }
-    $child = Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -ArgumentList $argLine -Verb RunAs -Wait -PassThru
-    exit $child.ExitCode
+function Install-Menu {
+    $imports = Join-Path $Target 'imports'
+    $oldCfg = Join-Path $Target 'shell.nss'
+    if ((Test-Path -LiteralPath $oldCfg) -or (Test-Path -LiteralPath $imports)) {
+        New-Item -ItemType Directory -Path $bk | Out-Null
+        if (Test-Path -LiteralPath $oldCfg) { Copy-Item -LiteralPath $oldCfg -Destination $bk -Force }
+        if (Test-Path -LiteralPath $imports) { Copy-Item -LiteralPath $imports -Destination $bk -Recurse -Force }
+    }
+    $changed = @()
+    try {
+        foreach ($relative in @($required | Sort-Object -Unique) + @('shell.nss')) {
+            $dst = Join-Path $Target $relative
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst))
+            if ([IO.Directory]::Exists($dst)) { throw "Directory in place of file $dst" }
+            $changed += $relative
+            Copy-Item -LiteralPath (Join-Path $ConfigDir $relative) -Destination $dst -Force
+            Unblock-File -LiteralPath $dst -ErrorAction SilentlyContinue
+        }
+        $changed += 'imports/theme.nss'
+        $legacy = Join-Path $imports 'theme.nss'
+        if ([IO.File]::Exists($legacy)) { Remove-Item -LiteralPath $legacy -Force }
+        $text = [regex]::Replace($template, "(?m)^import\s+'imports/themes/[^']+\.nss'", "import 'imports/themes/$Theme.nss'")
+        [IO.File]::WriteAllText($oldCfg,$text,(New-Object Text.UTF8Encoding($false)))
+        # Write the paths to imports/paths.nss
+        $pathsFile = Join-Path $imports 'paths.nss'
+        $text = [IO.File]::ReadAllText($pathsFile)
+        foreach ($pair in @(@('ff_bin_user', $ff), @('ev_exe_user', $ev), @('lc_exe_user', $lc))) {
+            $name, $value = $pair
+            $text = [regex]::Replace($text, '(?m)^(\$' + $name + " = )'[^']*'", { param($m) $m.Groups[1].Value + "'" + $value + "'" })
+        }
+        [IO.File]::WriteAllText($pathsFile, $text, (New-Object Text.UTF8Encoding $false))
+
+    } catch {
+        $failure = $_
+        foreach ($relative in $changed) {
+            $dst = Join-Path $Target $relative
+            $old = Join-Path $bk $relative
+            if ([IO.File]::Exists($old)) { Copy-Item -LiteralPath $old -Destination $dst -Force -ErrorAction Continue }
+            elseif ([IO.File]::Exists($dst)) { Remove-Item -LiteralPath $dst -Force -ErrorAction Continue }
+        }
+        throw $failure
+    }
 }
+
+# Ask once in the original console. The elevated worker cannot read stdin.
+$elevate = !$isAdmin -and !$NoElevate
+$skipByChoice = $false
+if (!$NoRegister -and !$Yes) {
+    Say ''
+    do {
+        $answer = (Read-Host (T 'Зарегистрировать Nilesoft Shell и перезапустить Проводник после установки? [Д/н]' 'Register Nilesoft Shell and restart Explorer after setup? [Y/n]')).Trim()
+    } until ($answer -match '^(|д|да|y|yes|н|нет|n|no)$')
+    if ($answer -match '^(н|нет|n|no)$') { $NoRegister = $true; $skipByChoice = $true }
+}
+
 if (!$NoRegister) {
     # Fingerprints of the portable 1.9.18 pair used to test this preset.
     $knownFiles = @{
@@ -412,55 +523,63 @@ if (!$NoRegister) {
         if ($signature.Status -notin @('Valid','NotSigned')) { throw "Invalid signature $name" }
         if ($signature.Status -eq 'NotSigned' -or $signature.SignerCertificate.Subject -notmatch 'Nilesoft') { $confirmBuild = $true }
     }
-    if ($confirmBuild) {
+    if ($Worker) {
+        foreach ($name in $fingerprints.Keys) {
+            if ($fingerprints[$name] -ne $settings.hashes.$name) { throw "Nilesoft file changed $name" }
+        }
+    } elseif ($confirmBuild) {
         Say (T "Проверь источник файлов Nilesoft в $Target. Эта сборка не распознана." "Check the source of the Nilesoft files in $Target. This build is unrecognized.") Yellow
         if ($Yes -or (Read-Host (T 'Доверяешь этой сборке? [д/Н]' 'Trust this build? [y/N]')) -notmatch '^(д|да|y|yes)$') { Done 1 }
     }
 }
-# ---------- 2. Backup of the current menu ----------
-$imports = Join-Path $Target 'imports'
-$oldCfg = Join-Path $Target 'shell.nss'
-$bk = Join-Path (Join-Path $Target 'backup') ('before-preset-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8))
-if ((Test-Path -LiteralPath $oldCfg) -or (Test-Path -LiteralPath $imports)) {
-    New-Item -ItemType Directory -Path $bk | Out-Null
-    if (Test-Path -LiteralPath $oldCfg) { Copy-Item -LiteralPath $oldCfg -Destination $bk -Force }
-    if (Test-Path -LiteralPath $imports) { Copy-Item -LiteralPath $imports -Destination $bk -Recurse -Force }
-    Say ((T 'Старое меню сохранено в: ' 'Your old menu is saved to: ') + $bk) Green
-}
-$changed = @()
-try {
-    foreach ($relative in @($required | Sort-Object -Unique) + @('shell.nss')) {
-        $dst = Join-Path $Target $relative
-        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dst))
-        if ([IO.Directory]::Exists($dst)) { throw "Directory in place of file $dst" }
-        $changed += $relative
-        Copy-Item -LiteralPath (Join-Path $ConfigDir $relative) -Destination $dst -Force
-        Unblock-File -LiteralPath $dst -ErrorAction SilentlyContinue
-    }
-    $changed += 'imports/theme.nss'
-    $legacy = Join-Path $imports 'theme.nss'
-    if ([IO.File]::Exists($legacy)) { Remove-Item -LiteralPath $legacy -Force }
-    $text = [regex]::Replace($template, "(?m)^import\s+'imports/themes/[^']+\.nss'", "import 'imports/themes/$Theme.nss'")
-    [IO.File]::WriteAllText($oldCfg,$text,(New-Object Text.UTF8Encoding($false)))
-    # Write the paths to imports/paths.nss
-    $pathsFile = Join-Path $imports 'paths.nss'
-    $text = [IO.File]::ReadAllText($pathsFile)
-    foreach ($pair in @(@('ff_bin_user', $ff), @('ev_exe_user', $ev), @('lc_exe_user', $lc))) {
-        $name, $value = $pair
-        $text = [regex]::Replace($text, '(?m)^(\$' + $name + " = )'[^']*'", { param($m) $m.Groups[1].Value + "'" + $value + "'" })
-    }
-    [IO.File]::WriteAllText($pathsFile, $text, (New-Object Text.UTF8Encoding $false))
 
-} catch {
-    $failure = $_
-    foreach ($relative in $changed) {
-        $dst = Join-Path $Target $relative
-        $old = Join-Path $bk $relative
-        if ([IO.File]::Exists($old)) { Copy-Item -LiteralPath $old -Destination $dst -Force -ErrorAction Continue }
-        elseif ([IO.File]::Exists($dst)) { Remove-Item -LiteralPath $dst -Force -ErrorAction Continue }
-    }
-    throw $failure
+$backupName = 'before-preset-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8)
+if ($Worker) {
+    if ($settings.backup -notmatch '^before-preset-\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d-[a-f0-9]{8}$') { throw 'Invalid backup name' }
+    $backupName = $settings.backup
 }
+$bk = Join-Path (Join-Path $Target 'backup') $backupName
+$result = 0
+if ($elevate) {
+    $payload = @{ff=$ff;ev=$ev;lc=$lc;gpu=$gpu;backup=$backupName;hashes=$fingerprints} | ConvertTo-Json -Compress
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($payload))
+    $argLine = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $PSCommandPath + '" -Target "' + ($Target.TrimEnd([char]92) + '\.') + '" -Lang ' + $Lang + ' -Theme ' + $Theme + ' -Choices ' + $encoded + ' -Worker -Yes'
+    if ($NoRegister) { $argLine += ' -NoRegister' }
+    if ($Offline) { $argLine += ' -Offline' }
+    Say (T 'Подтверди запрос Windows. Дождись результата в этом окне.' 'Approve the Windows prompt and wait for the result in this window.') Cyan
+    try {
+        $launch = New-Object Diagnostics.ProcessStartInfo
+        $launch.FileName = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+        $launch.Arguments = $argLine
+        $launch.UseShellExecute = $true
+        $launch.Verb = 'runas'
+        $launch.WindowStyle = 'Hidden'
+        $child = [Diagnostics.Process]::Start($launch)
+        # Keep the original process handle and wait only for the worker.
+        $child.WaitForExit()
+        $result = $child.ExitCode
+        $child.Dispose()
+    } catch {
+        Say ((T 'Не удалось получить права администратора. ' 'Could not obtain administrator rights. ') + $_.Exception.Message) Red
+        Done 1
+    }
+    if ($result -notin 0,21,22,23) {
+        Say (T 'Не удалось завершить установку. Проверь доступ к папке и целостность файлов. Для подробностей запусти Install.cmd от имени администратора.' 'Setup failed. Check folder permissions and package files. Run Install.cmd as administrator for details.') Red
+        Done 1
+    }
+} else {
+    Install-Menu
+    if (!$NoRegister) {
+        try { $result = Invoke-Registration }
+        catch {
+            if (!$Worker) { Say $_.Exception.Message Red }
+            $result = 23
+        }
+    }
+    if ($Worker) { exit $result }
+}
+if (Test-Path -LiteralPath $bk) { Say ((T 'Старое меню сохранено в: ' 'Your old menu is saved to: ') + $bk) Green }
+
 Say ((T 'Тема: ' 'Theme: ') + (Get-ThemeName $Theme)) Green
 if (!$ff -or !$lc -or !$ev) {
     Say (T 'Пустые пути включают автопоиск при открытии меню.' 'Empty paths enable automatic detection when the menu opens.') DarkGray
@@ -495,25 +614,21 @@ Say (T '   + Инструменты, Управление файлами, Тер
        '   + Tools, File manage, Terminal, Go to, Power, Drives — work without other programs') Green
 Say (T '   Пути к программам можно поменять потом в файле imports/paths.nss' '   Program paths can be changed later in imports/paths.nss') DarkGray
 
-# ---------- 6. Registration ----------
-if ($NoRegister) { Say ''; Say (T 'Регистрация пропущена (-NoRegister).' 'Registration skipped (-NoRegister).') DarkGray; Done 0 }
 Say ''
-$a = if ($Yes) { 'y' } else { Read-Host (T 'Зарегистрировать Nilesoft Shell и перезапустить Проводник сейчас? [Д/н]' 'Register Nilesoft Shell and restart Explorer now? [Y/n]') }
-if ($a -match '^\s*(н|n)') {
-    Say (T 'Регистрация пропущена. Для первой установки зарегистрируй Nilesoft Shell вручную.' 'Registration skipped. A first installation requires manual registration.') DarkGray
+if ($NoRegister) {
+    if ($skipByChoice) {
+        Say (T 'Файлы установлены. Регистрация пропущена. При первой установке зарегистрируй Nilesoft Shell вручную.' 'Files installed. Registration skipped. A first installation requires manual registration.') Yellow
+    } else { Say (T 'Регистрация пропущена (-NoRegister).' 'Registration skipped (-NoRegister).') DarkGray }
+} elseif ($result) {
+    $reason = switch ($result) {
+        21 { T 'Записи Windows не подтверждают регистрацию выбранной shell.dll.' 'Windows registration does not match the selected shell.dll.' }
+        22 { T 'Путь к shell.dll совпадает, но Nilesoft вернул ошибку без нового подтверждения в журнале.' 'The shell.dll path matches, but Nilesoft returned an error without a new success entry in the log.' }
+        default { T 'При регистрации произошла ошибка.' 'An error occurred during registration.' }
+    }
+    Say ((T 'Файлы установлены. ' 'Files installed. ') + $reason) Yellow
+    Say ((T 'Проверь журнал: ' 'Check the log: ') + (Join-Path $Target 'shell.log')) Yellow
+    Done 1
 } else {
-    foreach ($name in $fingerprints.Keys) {
-        if ((Get-FileHash -LiteralPath (Join-Path $Target $name) -Algorithm SHA256).Hash -ne $fingerprints[$name]) { throw "Nilesoft file changed $name" }
-    }
-    $registration = Start-Process -FilePath $shellExe -ArgumentList '-register', '-treat', '-restart' -Wait -PassThru
-    $registered = $false
-    foreach ($hive in 'HKLM:', 'HKCU:') {
-        foreach ($n in 1..3) {
-            $dll = (Get-ItemProperty -Path "$hive/SOFTWARE/Classes/CLSID/{BAE3934B-8A6A-4BFB-81BD-3FC599A1BAF$n}/InprocServer32" -ErrorAction SilentlyContinue).'(default)'
-            if ($dll -and $dll.Trim('"') -eq (Join-Path $Target 'shell.dll')) { $registered = $true }
-        }
-    }
-    if ($registration.ExitCode -ne 0 -or !$registered) { Say (T 'Не удалось подтвердить регистрацию. Проверь shell.log.' 'Registration could not be verified. Check shell.log.') Red; Done 1 }
     Say (T 'Готово! Кликни правой кнопкой по любому файлу.' 'Done! Right-click any file.') Green
 }
 Done 0

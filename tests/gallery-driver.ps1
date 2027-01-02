@@ -1,4 +1,34 @@
-﻿function Capture-Gallery($fileName) {
+﻿function Test-DividerPixels {
+    $original,$effect = $ui.Before.Source,$ui.After.Source
+    $strength,$split = $ui.Strength.Value,$g.Split
+    $ui.Strength.Value = 100
+    foreach ($w in 90,160) {
+        $h = 250-$w
+        $ui.Before.Source = [Windows.Media.Imaging.BitmapSource]::Create($w,$h,96,96,[Windows.Media.PixelFormats]::Bgr32,$null,[int[]](@(0xff0000)*($w*$h)),4*$w)
+        $ui.After.Source = [Windows.Media.Imaging.BitmapSource]::Create($w,$h,96,96,[Windows.Media.PixelFormats]::Bgr32,$null,[int[]](@(0x0000ff)*($w*$h)),4*$w)
+        $window.UpdateLayout()
+        $left = $ui.After.TranslatePoint([Windows.Point]::new(0,0),$ui.Stage).X
+        foreach ($fraction in 0.25,0.5,0.75) {
+            $g.Split = ($left+$ui.After.ActualWidth*$fraction)/$ui.Stage.ActualWidth
+            Sync-Preview
+            $window.UpdateLayout()
+            # Sample the rendered frame just outside the white line, above the grip.
+            $point = $ui.Rule.TranslatePoint([Windows.Point]::new($ui.Rule.Width/2,$ui.Rule.Height/2-32),$window)
+            $bitmap = [Windows.Media.Imaging.RenderTargetBitmap]::new([int]$window.ActualWidth,[int]$window.ActualHeight,96,96,[Windows.Media.PixelFormats]::Pbgra32)
+            $bitmap.Render($window)
+            $pixels = [byte[]]::new(36)
+            $bitmap.CopyPixels([Windows.Int32Rect]::new(([int]$point.X-4),[int]$point.Y,9,1),$pixels,36,0)
+            if ($pixels[2] -lt 240 -or $pixels[17] -lt 100 -or $pixels[32] -lt 240) {
+                throw "Divider mismatch ${w}x$h at $fraction (image offset $left): $pixels"
+            }
+        }
+    }
+    $ui.Before.Source,$ui.After.Source = $original,$effect
+    $ui.Strength.Value,$g.Split = $strength,$split
+    Sync-Preview
+}
+
+function Capture-Gallery($fileName) {
     $window.UpdateLayout()
     $bitmap = [Windows.Media.Imaging.RenderTargetBitmap]::new([int]$window.ActualWidth,[int]$window.ActualHeight,96,96,[Windows.Media.PixelFormats]::Pbgra32)
     $bitmap.Render($window)
@@ -46,13 +76,14 @@ $watch.Add_Tick({
             $test.Step=1
         } elseif ($test.Step -eq 1) {
             Capture-Gallery 'compare.png'
-            if (!$g.Compare -or !$ui.After.Clip -or $ui.After.Opacity -ne 0.63) {throw 'Comparison failed'}
+            if (!$g.Compare -or !$ui.EffectLayer.Clip -or $ui.After.Opacity -ne 0.63) {throw 'Comparison failed'}
             $g.Split=0.25
             Sync-Preview
-            if ([math]::Abs($ui.After.Clip.Rect.X - $ui.Stage.ActualWidth/4) -gt 1) {throw 'Divider'}
+            if ([math]::Abs($ui.EffectLayer.Clip.Rect.X - $ui.Stage.ActualWidth/4) -gt 1) {throw 'Divider'}
+            Test-DividerPixels
             $g.Holding=$true
             Sync-Preview
-            if ($ui.After.Opacity -ne 0 -or $ui.After.Clip) {throw 'Hold original'}
+            if ($ui.After.Opacity -ne 0 -or $ui.EffectLayer.Clip) {throw 'Hold original'}
             $g.Holding=$false
             foreach ($profile in 'teal','pencil') {
                 Show-Group $catalog[$profile].Group
