@@ -4,7 +4,7 @@
 
 A Windows File Explorer preset in English and Russian. Select files, right-click and choose **FFmpeg** to compress video, trim a recording, extract audio or edit images. The preset also includes 11 themes, Everything search, batch renaming and file hashes.
 
-**[Download the latest release](https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/latest)** · [Setup](#install-nilesoft-shell) · [FFmpeg commands](#all-ffmpeg-menu-items) · [All commands](MENU.en.md) · [Changelog](CHANGELOG.en.md)
+**[Download the latest release](https://github.com/SolidSnake1765/nilesoft-shell-preset/releases/latest)** · [Setup](#install-nilesoft-shell) · [FFmpeg commands](#all-ffmpeg-menu-items) · [Other commands](#other-context-menu-items) · [Guide](MENU.en.md) · [Changelog](CHANGELOG.en.md)
 
 Extract the entire `nilesoft-shell-preset-*.zip` archive and run **Install.cmd**. Requires **Nilesoft Shell 1.9.18+**. Install **FFmpeg 9.0+** with **ffprobe** separately for media tools. Tested on Windows 11.
 
@@ -15,6 +15,10 @@ The **effect gallery** offers 50 photo profiles and 54 video profiles. Select on
 ![Split preview in the effect gallery with a test video, Russian interface](docs/screenshots/10-gallery.png)
 
 ### All FFmpeg menu items
+
+**79 core FFmpeg operations · 301 command variants · 373 menu entries**
+
+Each operation corresponds to one preset command. Variants count different parameter choices, including effect profiles, formats and quality settings. For example, changing speed is one operation with five options. Identical audio and video commands count once. The 373 menu entries also include repeated commands in different sections, settings, file info, playback and the FFmpeg version.
 
 Expand a section to see the path from **FFmpeg** on the left and the commands in menu order on the right. Repeated entries show where to find the same effect for both preview and export. Notes in parentheses apply to a branch or an individual command.
 
@@ -229,6 +233,205 @@ Select one file. Open the gallery to compare effects or choose a profile under P
 </details>
 
 See the [FFmpeg guide](MENU.en.md#ffmpeg) for examples, limitations and output formats.
+
+## Other context menu items
+
+Expand a section for menu paths and commands. System labels depend on the language of Windows and Nilesoft Shell. **Shift + right-click** reveals additional commands.
+
+<details>
+<summary><b>Tools · hashes, renaming, sharing and disk images</b></summary>
+
+Select files or folders. Copy the reference hash to the clipboard to verify a file. Review proposed names before confirming a rename. **Share as a link** uploads the file to an external service and copies the link to the clipboard. Anyone with the link can download it. Service limits may change.
+
+| Menu path | Items and conditions |
+|---|---|
+| Tools → Hash (checksum) | Show MD5, SHA-1, SHA-256 *(files)* |
+| Tools → Hash (checksum) → Copy | MD5 *(one file)*<br>SHA-1 *(one file)*<br>SHA-256 *(one file)* |
+| Tools → Hash (checksum) | Verify against a known hash… *(one file)*<br>Compare two files *(two files)*<br>Create a checksum file (SHA-256)<br>Verify with a checksum file *(.md5, .sha1, .sha256, .sha384, .sha512)* |
+| Tools → Rename | lowercase<br>UPPERCASE<br>Sentence case<br>Title Case<br>Remove extra spaces<br>Spaces → underscores<br>Underscores → spaces<br>Dots → spaces<br>Add prefix…<br>Add suffix…<br>Find and replace…<br>Number…<br>Change extension… *(files)*<br>Undo last rename |
+| Tools → Share as a link | temp.sh — for 3 days, up to 4 GB *(one file)*<br>uguu.se — for 3 hours, up to 128 MB *(one file)* |
+| Tools → Disk image | Mount and open *(one ISO or IMG)*<br>Unmount *(one ISO or IMG)* |
+
+</details>
+
+<details>
+<summary><b>Find in Everything</b></summary>
+
+Requires Everything. Select one file, folder or drive, or right-click empty space in a folder.
+
+| Menu path | Items and conditions |
+|---|---|
+| Find in Everything | In this folder<br>On the whole drive |
+| Find in Everything → In this folder, only | Video<br>Images<br>Music<br>Documents<br>Archives<br>Programs<br>Folders |
+| Find in Everything → Large files | In this folder, over 100 MB<br>In this folder, over 1 GB<br>On all drives, over 1 GB |
+| Find in Everything | Modified today<br>Modified this week<br>Same extension here *(on a file)*<br>Same extension everywhere *(on a file)*<br>Same name everywhere *(on a file)* |
+
+</details>
+
+<details>
+<summary><b>File manage · paths, extensions and selection</b></summary>
+
+The copy menu displays actual names and paths. Selection works in the current Explorer folder. Try the pattern `*2024*.jpg`.
+
+| Menu path | Items and conditions |
+|---|---|
+| File manage → Copy path | Copy paths (N items) *(multiple items)*<br>Full path<br>Open file location *(.lnk shortcut)*<br>Parent folder *(outside the drive root)*<br>Name with extension<br>Name without extension<br>Extension |
+| File manage | Change extension *(one file)* |
+| File manage → Select | Select all<br>Invert selection<br>Select none |
+| File manage → Select → By type | Video<br>Images<br>Music<br>Documents<br>Archives<br>Folders only<br>Files only |
+| File manage → Select → By size | Over 100 MB<br>Over 1 GB<br>Empty files |
+| File manage → Select → By date modified | Today<br>This week<br>Older than 6 months |
+| File manage → Select | Same extension *(one file)*<br>By mask… |
+
+</details>
+
+<details>
+<summary><b>File manage · ownership, attributes, DLLs and new files</b></summary>
+
+Attributes apply to one item. Taking ownership changes access permissions and can affect nested files. Right-click empty space in a folder to create a folder or file.
+
+| Menu path | Items and conditions |
+|---|---|
+| File manage | Take ownership *(administrator)* |
+| File manage → Show/Hide | System files<br>File name extensions |
+| File manage → Attributes | Hidden<br>System<br>Read-only<br>Archive<br>Created *(display only)*<br>Modified *(display only)*<br>Accessed *(display only)* |
+| File manage → Register DLL | Register *(DLL or OCX, administrator)*<br>Unregister *(DLL or OCX, administrator)* |
+| File manage → New folder | With date and time<br>With a random name (GUID) |
+| File manage → New file | TXT<br>XML<br>JSON<br>HTML |
+| File manage | Folder options *(except on the desktop)* |
+
+</details>
+
+<details>
+<summary><b>Open in LosslessCut</b></summary>
+
+Requires LosslessCut. Opens one or more media files in the external editor for cutting without re-encoding.
+
+| Menu path | Items and conditions |
+|---|---|
+| Main menu | Open in LosslessCut *(.mp4, .mkv, .mov, .avi, .webm, .m4v, .ts, .mts, .m2ts, .flv, .wmv, .mpg, .mpeg, .3gp, .mp3, .m4a, .aac, .flac, .wav, .ogg, .opus)* |
+
+</details>
+
+<details>
+<summary><b>WinRAR · extraction, compression, profiles and help</b></summary>
+
+Requires WinRAR. Extraction depends on the extensions registered with WinRAR. File and folder names appear in the commands. Each saved profile gets its own entry, up to ten. **Caution!** “Turn the folder into” and “Move everything” remove the original files after archiving. Deleting the archive after extraction requires confirmation.
+
+| Menu path | Items and conditions |
+|---|---|
+| WinRar | Extract to...<br>Extract to "[name]\\"<br>Extract to "[name]\\" and delete the archive *(Shift, one archive)*<br>Extract each archive to its own folder *(multiple archives)*<br>Extract here<br>Add to archive... |
+| WinRar → Add with a profile | Available WinRAR profile names (up to 10) |
+| WinRar | Add to "[name].rar" *(Shift for ZIP)*<br>Add to "[parent folder].rar" *(if names differ, Shift for ZIP)* |
+| WinRar → More archiving options | Turn the folder into "[name].rar" *(non-empty folder, Shift for ZIP)*<br>Move everything to "[name].rar" *(folder background, Shift for ZIP)*<br>Create an SFX archive "[name].sfx.exe" |
+| WinRar | Convert archives...<br>Test archives...<br>Repair archive... *(one archive)*<br>Open in WinRAR... *(one archive)*<br>Browse in WinRAR... *(folder, drive or desktop)* |
+| WinRar → WinRAR help *(Shift)* | Documentation...<br>Online support...<br>Install the Popcol theme<br>Update WinRAR... |
+
+</details>
+
+<details>
+<summary><b>Terminal and development</b></summary>
+
+Hold **Shift** to run a terminal as administrator or reveal the development menu. VS Code needs the code command, dotnet needs the .NET SDK, and migrations need the EF Core tools.
+
+| Menu path | Items and conditions |
+|---|---|
+| Terminal | Command Prompt<br>Windows PowerShell<br>Windows Terminal *(if installed)* |
+| Develop → Editors | Visual Studio Code<br>Notepad *(one file)* |
+| Develop → dotnet | run<br>watch<br>clean<br>build debug<br>build release |
+| Develop → dotnet → publish | publish single file<br>framework-dependent deployment<br>framework-dependent executable<br>self-contained deployment<br>single-file<br>single-file-trimmed |
+| Develop → dotnet | ef migrations add InitialCreate<br>ef database update<br>help<br>version |
+
+</details>
+
+<details>
+<summary><b>Go to · folders, Control Panel and Windows settings</b></summary>
+
+Available on a selected item and on the taskbar. Settings pages vary by Windows version.
+
+| Menu path | Items and conditions |
+|---|---|
+| Go to → Folders | Windows<br>System32<br>Program Files<br>Program Files x86<br>ProgramData<br>Apps<br>Users<br>Desktop<br>Downloads<br>Pictures<br>Documents<br>Start menu<br>Profile<br>AppData<br>Temp |
+| Go to | Control Panel<br>All Control Panel Items<br>Run… |
+| Go to → Settings | System<br>About<br>Your info<br>System info<br>Search<br>USB<br>Windows Update<br>Windows Security |
+| Go to → Settings → Apps | Installed apps<br>Default apps<br>Optional features<br>Startup apps |
+| Go to → Settings → Personalization | Personalization<br>Lock screen<br>Background<br>Colors<br>Themes<br>Start<br>Taskbar |
+| Go to → Settings → Network | Status<br>Ethernet<br>Network connections |
+
+</details>
+
+<details>
+<summary><b>Drives and mounted images</b></summary>
+
+Right-click a drive in Explorer. To mount an ISO or IMG, use the disk image submenu in Tools.
+
+| Menu path | Items and conditions |
+|---|---|
+| Drive maintenance | Disk Cleanup<br>Optimize (defragment / TRIM)<br>Check for errors *(administrator required)*<br>Disk Management |
+| Main menu | Eject mounted image *(virtual drive)* |
+
+</details>
+
+<details>
+<summary><b>Power and shutdown timer</b></summary>
+
+Available on the desktop and taskbar. Shutdown and restart require confirmation.
+
+| Menu path | Items and conditions |
+|---|---|
+| Power | Lock<br>Sleep<br>Hibernate *(if enabled in Windows)*<br>Restart<br>Shut down |
+| Power → Shut down on a timer | In 15 minutes<br>In 30 minutes<br>In 1 hour<br>In 1.5 hours<br>In 2 hours<br>In 3 hours<br>Cancel the timer |
+| Power | Restart to BIOS/UEFI<br>Advanced startup<br>Sign out |
+
+</details>
+
+<details>
+<summary><b>Taskbar · apps, windows and system commands</b></summary>
+
+Right-click empty space on the taskbar. Window arrangement commands and system labels vary by Windows version.
+
+| Menu path | Items and conditions |
+|---|---|
+| Apps | Paint<br>Edge<br>Calculator<br>Registry Editor |
+| Windows | Cascade windows<br>Show windows stacked<br>Show windows side by side<br>Minimize all windows<br>Restore all windows |
+| Main menu | Desktop<br>Settings<br>Task Manager<br>Taskbar settings<br>Exit Explorer *(Shift, restarts Explorer)* |
+
+</details>
+
+<details>
+<summary><b>Nilesoft Shell · configuration and 11 themes</b></summary>
+
+Hold **Shift** and right-click the taskbar. You can switch themes without restarting Explorer.
+
+| Menu path | Items and conditions |
+|---|---|
+| Nilesoft Shell | Configuration<br>Manager<br>Program folder<br>Version *(display only)* |
+| Nilesoft Shell → Theme | Acrylic<br>Modern<br>Light<br>Neon<br>Dracula<br>Nord<br>Codec<br>Sunset<br>macOS<br>Turquoise glass<br>Fluent (Windows accent color) |
+| Nilesoft Shell | Documentation<br>Donate |
+
+[See all themes](README.en.md#themes)
+
+</details>
+
+<details>
+<summary><b>Windows and third-party menu entries</b></summary>
+
+The preset groups existing commands from Windows and installed apps. Labels depend on the system language, selection and app version. Empty submenus may be hidden.
+
+| Menu path | Items and conditions |
+|---|---|
+| Pin/Unpin | Pin to or unpin from taskbar<br>Pin to or unpin from Start |
+| More options | Send to<br>Share<br>Create shortcut<br>Set as desktop background<br>Rotate left<br>Rotate right<br>Map network drive<br>Disconnect network drive<br>Format<br>Eject<br>Give access to<br>Include in library<br>Print |
+| File manage | Copy as path<br>Customize this folder *(folder or drive background)* |
+| Terminal | Open Linux shell here<br>Open PowerShell window here |
+| Programs | Git *(Open Git)*<br>Open with Code<br>Compress Folder<br>Adobe Acrobat |
+| Programs · folders only | VLC<br>MPC-HC<br>AIMP |
+| Access · Win 10 Tweaker | Take ownership<br>Internet access controls |
+| Desktop Recycle Bin | Empty Recycle Bin |
+| Bottom of main menu | NVIDIA App<br>NVIDIA Control Panel |
+| Hidden by preset rules | Restore previous versions<br>Cast to device<br>Scan with Microsoft Defender<br>Open in Terminal<br>Default WinRAR menu *(replaced by the preset)* |
+
+</details>
 
 ## What it looks like
 
